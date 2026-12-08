@@ -518,6 +518,34 @@ h2{font:750 clamp(38px,4.65vw,76px)/1.12 var(--serif);margin:0 0 25px;letter-spa
 .writing-paper span{font-size:12px}
 .blank-transfer{position:fixed;inset:0;z-index:8;pointer-events:none}
 .blank-transfer .prep-blank-model{inset:auto}
+
+.prep-art .poster-letter{font-size:7.8cqw}
+.prep-art .prep-copy,.writing-art .prep-copy{bottom:6%;left:3.7%;font-size:1.42cqw;line-height:1.58}
+.prep-art .prep-copy p:first-child,.writing-art .prep-copy p:first-child{margin-left:7.6cqw}
+.prep-art .prep-copy p:first-child{rotate:4deg}
+.prep-art .prep-copy p:last-child{rotate:-3deg}
+.prep-stage[data-stock=raw]:not([data-work]) .prep-display>.prep-wood{left:30.7%;top:24%;width:73%;height:54%;filter:brightness(.83)}
+.prep-stage .prep-object.ruler{left:37%;top:16%;width:14.6%;height:34%}
+.prep-stage .prep-object.saw{left:68%;top:3%;width:23%;height:26%}
+.prep-stage .prep-object.plane{left:66%;top:66%;width:25%;height:31%}
+.prep-panel .steps-return{bottom:2.5%;right:1.5%;left:auto;rotate:-15deg;border:0;padding:0;background:none;color:#adadad;font-size:clamp(18px,2.45vw,40px);font-weight:800;letter-spacing:-.065em}
+.writing-panel .steps-return{font-size:clamp(23px,4.6vw,74px);rotate:-8deg;right:3%;bottom:5.4%}
+.writing-art .poster-letter{font-size:8.05cqw}
+.writing-art .prep-copy{left:4.9%;bottom:6.9%;font-size:1.52cqw}
+.writing-art .prep-copy p:first-child{margin-left:5.5cqw}
+.writing-brush{left:10.3%;top:16.5%;width:34%;height:29%;rotate:215deg;transform-origin:53% 56%}
+.writing-block{left:21%;top:28.4%;width:50%;height:57.6%;touch-action:none}
+.writing-block .geometry-canvas{pointer-events:none}
+.writing-stage .writing-status{font-size:clamp(10px,1.01cqw,16px);bottom:19%;right:9%;opacity:.64}
+.writing-stage:not(.writing-ready):not(.writing-marked) .writing-status{opacity:0}
+.writing-stage:not(.writing-ready):not(.writing-marked) .writing-brush:is(:hover,:focus-visible)~.writing-status{opacity:.75}
+.writing-ready .writing-brush{visibility:hidden}
+.writing-marked .writing-brush{animation:none;translate:-5% -7%}
+.writing-imprint{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transform:none;animation:none;overflow:visible}
+.ink-stroke{fill:#20170f;fill-opacity:.95;mix-blend-mode:multiply}
+.ink-guide{stroke:#f1d4ac;opacity:.34;fill:none;stroke-width:2.25;stroke-dasharray:2.5 2;stroke-linecap:round}
+.ink-guide-active{stroke:#fae7c6;opacity:.86;stroke-width:2.75}
+.holding-writing-brush .writing-stage,.holding-writing-brush .writing-block{cursor:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgdmlld0JveD0iMCAwIDQ4IDQ4Ij48cGF0aCBmaWxsPSIjOGU1MzJlIiBzdHJva2U9IiM0NDI4MTciIHN0cm9rZS13aWR0aD0iMS4zIiBkPSJNNDIgM2wzIDMtMjcgMjgtNS01WiIvPjxwYXRoIGZpbGw9IiNiOTg1M2UiIGQ9Ik0xMiAyOGw3IDYtNiA1LTUtNVoiLz48cGF0aCBmaWxsPSIjMjUyMDE5IiBkPSJNOCAzM3E4IDIgNSA2TDQgNDRaIi8+PC9zdmc+") 4 44,crosshair}
 </style>
 </head>
 <body class="opening-pending">
@@ -1891,8 +1919,8 @@ function dressPreparation(){
   art.className='poster-art prep-art';
   placeWords(art,{
     page:3,title:'先给木头一个形状',
-    black:[['先',8.4,16],['给',20,25],['木',16.5,42],['头',25.3,37.5],['一',11,54],['个',25,59],['形',14.3,74],['状',26.2,79]],
-    gray:[['First',20,17,.067],['shape',14.7,34,.067],['the',32.5,58.5,.067],['wood',28,70,.067]]
+    black:[['先',8.05,16.4],['给',19.8,27.3],['木',16.3,42.3],['头',24,37.8],['一',12.8,49.4],['个',22.8,57.3],['形',12.4,72.7],['状',20,77.6]],
+    gray:[['First',19.8,17.5,.066],['shape',14.2,33.7,.069],['the',32.2,58.2,.068],['wood',27.5,71,.068]]
   });
   $('h2',art).id='prep-title';
   section.setAttribute('aria-labelledby','prep-title');
@@ -1912,7 +1940,8 @@ function dressPreparation(){
   for(const page of Object.keys(views)){
     const panel=$('#'+id(Number(page)));
     const back=document.createElement('a');
-    back.className='steps-return';back.href='#steps';back.textContent='↖ 返回工序';
+    back.className='steps-return';back.href='#steps';back.textContent=Number(page)<=4?'RETURN':'↖ 返回工序';
+    back.setAttribute('aria-label','返回工序');
     back.addEventListener('click',event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();go('steps');});
     panel.append(back);
   }
@@ -1923,9 +1952,9 @@ function dressWriting(){
   const art=document.createElement('div');
   art.className='poster-art writing-art';
   placeWords(art,{
-    page:4,title:'写一个相反的字',
-    black:[['写',12,20],['一',23,30],['个',16,43],['相',25,55],['反',13,63],['的',25,73],['字',15,81]],
-    gray:[['Write',20,22,.07],['in',30,43,.067],['reverse',21,68,.068]]
+    page:4,title:'给一个相反的字',
+    black:[['给',74.4,13.4],['一',80.1,20],['个',85.7,16.9],['相',82.5,32.2],['反',92.5,38],['的',75.5,46.1],['字',87.3,53.2]],
+    gray:[['Write',63.9,14.7,.063],['an',75.5,28.1,.064],['opposite',84.2,41.9,.065],['character',76.3,59.1,.065]]
   });
   $('h2',art).id='writing-title';
   section.setAttribute('aria-labelledby','writing-title');
@@ -1939,10 +1968,95 @@ function dressWriting(){
   section.append(art);
   original.hidden=true;
 }
+function prepareHandwriting(button,onComplete){
+  const svg=$('.writing-imprint',button);
+  const ns='http://www.w3.org/2000/svg';
+  const make=(name,attrs={})=>{
+    const el=document.createElementNS(ns,name);
+    for(const [key,value] of Object.entries(attrs))el.setAttribute(key,value);
+    return el;
+  };
+  const strokes=[
+    ['M46 15 Q35 23 22 29','M48 13Q51 17 43 20Q31 28 17 30Q29 23 42 14Z'],
+    ['M23 30 L22 73 Q26 73 42 64','M19 28Q24 27 27 31L25 67Q35 66 46 60Q43 66 34 71L22 79Q17 77 18 71L20 45Z'],
+    ['M24 50 Q34 49 43 45','M22 47Q26 46 31 46L43 42Q48 43 45 48Q35 52 23 53Z'],
+    ['M54 28 Q66 27 80 24 Q79 46 78 63 Q77 69 71 68','M50 24Q65 25 80 20Q86 22 85 28L82 36L81 60Q80 73 74 73Q69 71 66 66Q74 67 74 61L76 30L55 32Z'],
+    ['M55 30 Q54 53 55 86','M50 29Q55 26 60 30Q56 42 58 58L58 78Q57 88 54 92Q51 90 51 84L51 49Z']
+  ];
+  const defs=make('defs'), paper=make('g'), mirror=make('g',{transform:'translate(100 0) scale(-1 1)'});
+  const texture=make('filter',{id:'brush-fibres',x:'-15%',y:'-15%',width:'130%',height:'130%'});
+  texture.append(make('feTurbulence',{type:'fractalNoise',baseFrequency:'.33 .65',numOctaves:'2',seed:'14',result:'fibres'}),make('feDisplacementMap',{in:'SourceGraphic',in2:'fibres',scale:'1.25',xChannelSelector:'R',yChannelSelector:'G'}));
+  defs.append(texture);paper.append(mirror);svg.append(defs,paper);
+  let current=0,pointerId=null,enabled=false;
+  const samples=strokes.map(([trace,fill],i)=>{
+    const mask=make('mask',{id:'writing-stroke-'+i,maskUnits:'userSpaceOnUse',x:'0',y:'0',width:'100',height:'100'});
+    const track=make('path',{d:trace,fill:'none',stroke:'white','stroke-width':'20','stroke-linecap':'round',pathLength:'100','stroke-dasharray':'0 101'});
+    mask.append(track);defs.append(mask);
+    const guide=make('path',{d:trace,class:'ink-guide'});
+    const ink=make('path',{d:fill,mask:'url(#writing-stroke-'+i+')',filter:'url(#brush-fibres)',class:'ink-stroke'});
+    mirror.append(guide,ink);
+    return {track,guide,length:track.getTotalLength(),progress:0};
+  });
+  function finishStroke(){
+    const sample=samples[current++];
+    sample.track.setAttribute('stroke-dasharray','102 0');
+    sample.guide.remove();
+    if(current===samples.length){enabled=false;onComplete();}
+    else samples[current].guide.classList.add('ink-guide-active');
+  }
+  function writePoint(event){
+    if(!enabled)return;
+    const matrix=mirror.getScreenCTM();
+    if(!matrix)return;
+    const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
+    const sample=samples[current];
+    let nearest=sample.progress, distance=8.5;
+    const limit=Math.min(1,sample.progress+.24);
+    for(let t=sample.progress;t<=limit+.001;t+=.02){
+      const q=sample.track.getPointAtLength(sample.length*t);
+      const gap=Math.hypot(p.x-q.x,p.y-q.y);
+      if(gap<distance){distance=gap;nearest=t;}
+    }
+    sample.progress=nearest;
+    sample.track.setAttribute('stroke-dasharray',Math.round(nearest*100)+' 101');
+    if(nearest>=.96)finishStroke();
+  }
+  button.addEventListener('pointerdown',event=>{
+    if(!enabled)return;
+    event.preventDefault();pointerId=event.pointerId;
+    button.setPointerCapture?.(pointerId);writePoint(event);
+  });
+  button.addEventListener('pointermove',event=>{
+    if(event.pointerId!==pointerId)return;
+    for(const point of event.getCoalescedEvents?.()||[event])writePoint(point);
+    writePoint(event);
+  });
+  const release=event=>{if(event.pointerId===pointerId)pointerId=null;};
+  button.addEventListener('pointercancel',release);
+  button.addEventListener('pointerup',release);
+  button.addEventListener('keydown',event=>{
+    if(enabled&&(event.key==='Enter'||event.key===' ')){event.preventDefault();finishStroke();}
+  });
+  return {
+    start(){enabled=true;svg.removeAttribute('hidden');samples[0].guide.classList.add('ink-guide-active');},
+    align(renderer){
+      const width=button.clientWidth,height=button.clientHeight;
+      if(!width||!height)return;
+      svg.setAttribute('viewBox','0 0 '+width+' '+height);
+      const [a,b,c]=renderer?[
+        renderer.project([-.46,.46,.237]),
+        renderer.project([.46,.46,.237]),
+        renderer.project([-.46,-.46,.237])
+      ]:[[width*.28,height*.27],[width*.69,height*.27],[width*.28,height*.62]];
+      paper.setAttribute('transform','matrix('+[(b[0]-a[0])/100,(b[1]-a[1])/100,(c[0]-a[0])/100,(c[1]-a[1])/100,a[0],a[1]].join(' ')+')');
+    }
+  };
+}
+
 function setupWriting(){
   const {stage,status}=views[4];
   stage.classList.remove('writing-ready','writing-marked');
-  stage.innerHTML='<button class="writing-brush" type="button" aria-label="拿起毛笔"><span aria-hidden="true"></span></button><button class="writing-block" type="button" aria-label="木坯" disabled><span class="prep-blank-model" aria-hidden="true"></span><b class="writing-imprint" hidden>印</b></button><div class="writing-paper" hidden><b>印</b><span>正字</span></div>';
+  stage.innerHTML='<button class="writing-brush" type="button" aria-label="拿起毛笔"><span aria-hidden="true"></span></button><button class="writing-block" type="button" aria-label="木坯" disabled><span class="prep-blank-model" aria-hidden="true"></span><svg class="writing-imprint" aria-hidden="true" hidden></svg></button><div class="writing-paper" hidden><b>印</b><span>正字</span></div>';
   stage.append(status);
   status.classList.add('writing-status');
   const pen=$('.writing-brush',stage), blank=$('.writing-block',stage), model=$('.prep-blank-model',blank), print=$('.writing-paper',stage);
@@ -1950,39 +2064,54 @@ function setupWriting(){
   const watch=new IntersectionObserver(([entry])=>{
     if(!entry.isIntersecting)return;
     watch.disconnect();
-    putFigure(model,false).catch(()=>{});
+    putFigure(model,false).then(alignInk,()=>{});
     putFigure(pen,false,false,brushGeometry).catch(()=>{});
     requestAnimationFrame(turn);
   });
   stage.writingObserver?.disconnect();
   stage.writingObserver=watch;watch.observe(stage);
-  let step=0;
+  let step=0,completedAt=-Infinity;
+  const onInk=prepareHandwriting(blank,()=>{
+    step=2;completedAt=performance.now();
+    document.body.classList.remove('holding-writing-brush');
+    stage.classList.remove('writing-ready');
+    stage.classList.add('writing-marked');
+    blank.setAttribute('aria-label','查看印到纸上的正向印字');
+    msg(4,'反字完成。点击木坯，可翻看印到纸上的正字。');
+  });
+  function alignInk(){onInk.align(figureRenderers.get(model));}
   function turn(time){
     if(!blank.isConnected)return;
     const box=stage.getBoundingClientRect();
     if(box.bottom>0&&box.top<innerHeight&&!reduce.matches){
-      if(step===0)figureRenderers.get(pen)?.paint(Math.sin(time/1380)*18,Math.cos(time/1350)*37);
-      if(step<2&&!stage.classList.contains('writing-transfer-active'))figureRenderers.get(model)?.paint(Math.sin(time/1580)*13,Math.cos(time/1650)*30);
+      if(step===0)figureRenderers.get(pen)?.paint(Math.sin(time/1380)*16,Math.cos(time/1350)*31);
+      if(step===0&&!stage.classList.contains('writing-transfer-active'))figureRenderers.get(model)?.paint(Math.sin(time/1580)*10,Math.cos(time/1650)*21);
     }
+    if(step>=1)alignInk();
     requestAnimationFrame(turn);
   }
-  msg(4,'拿起毛笔，在木坯上写下反字。');
+  function releaseBrush(){document.body.classList.remove('holding-writing-brush');}
+  stage.releaseWritingBrush?.();
+  const cursorWatch=new IntersectionObserver(([entry])=>{
+    if(!entry.isIntersecting)releaseBrush();
+    else if(step===1)document.body.classList.add('holding-writing-brush');
+  });
+  cursorWatch.observe(stage);
+  stage.releaseWritingBrush=()=>{cursorWatch.disconnect();releaseBrush();};
+  msg(4,'点击毛笔，拾起毛笔。');
   pen.onclick=()=>{
     if(step)return;
     step=1;pen.disabled=true;blank.disabled=false;
     stage.classList.add('writing-ready');
-    blank.setAttribute('aria-label','在木坯上写反向的印字');
+    document.body.classList.add('holding-writing-brush');
+    figureRenderers.get(model)?.paint(0,0);
+    onInk.start();alignInk();
+    blank.setAttribute('aria-label','在木坯上沿笔画写反向的印字');
     blank.focus({preventScroll:true});
-    msg(4,'点击木坯，写下反字。');
+    msg(4,'按住鼠标，沿提示描写反向的“印”。');
   };
   blank.onclick=()=>{
-    if(step===1){
-      step=2;stage.classList.add('writing-marked');
-      figureRenderers.get(model)?.paint(0,0);
-      $('.writing-imprint',blank).hidden=false;
-      blank.setAttribute('aria-label','查看印到纸上的正向印字');
-      msg(4,'点击木坯上的“印”，翻看正字。');
-    }else if(step===2){
+    if(step===2&&performance.now()-completedAt>280){
       step=3;print.hidden=false;msg(4,'从木坯到纸面，字形左右翻转。');moveAfter(4,1750);
     }else if(step===3)go(5);
   };
