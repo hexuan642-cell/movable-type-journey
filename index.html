@@ -902,7 +902,7 @@ svg.cabinet-hit-layer{width:100%;height:100%;overflow:visible}
 .inking-tool .geometry-canvas,.inking-cursor .geometry-canvas,.inking-frame.frame-live canvas{
   filter:drop-shadow(.10cqw .20cqw .16cqw #2e211c30) drop-shadow(.24cqw .43cqw .63cqw #251a1830)
 }
-@media(min-width:820px){.bottom:has(.progress a[href="#p08"][aria-current="step"]){left:27%;right:29%;bottom:1.15%}}
+@media(min-width:740px){.bottom:has(.progress a[href="#p08"][aria-current="step"]){left:27%;right:29%;bottom:1.15%}}
 .ink-paper-fallback{position:absolute;inset:1%;z-index:2;pointer-events:none;background:repeating-linear-gradient(18deg,#eee5d6,#f5eee2 1px,#eae0ce 2px,#f4ecdf 3px);box-shadow:2px 4px 11px #382b2470;animation:ink-paper-fall .95s ease-out both}
 @keyframes ink-paper-fall{from{transform:translateY(-130px) rotateX(-34deg);opacity:0}to{transform:none;opacity:1}}
 .inking-frame.frame-live .ink-paper-fallback{display:none}
@@ -1617,9 +1617,9 @@ void main(){
     float pulp=noise3(vec3(uv*vec2(270.0,420.0),.7));
     float threads=noise3(vec3(uv*vec2(430.0,87.0),1.8));
     float shade=noise3(vec3(uv*vec2(15.0,13.0),3.5));
-    paint=vec3(.93,.864,.755)*(.86+shade*.075+pulp*.072+threads*.037);
+    paint=vec3(.83,.797,.739)*(.83+shade*.105+pulp*.077+threads*.060);
     n=normalize(n+vec3((threads-.5)*.10,(pulp-.5)*.13,0.0));
-    ambient=.73;sheenAmount=.010;
+    ambient=.66;sheenAmount=.010;
   }else if(material>34.5){
     float fiber=noise3(point*vec3(69.0,390.0,310.0));
     float matt=noise3(point*vec3(16.0,87.0,82.0));
@@ -3722,7 +3722,7 @@ function mountLayoutFrame(bed,slots,inking=false){
       paper=still?1:Math.min(1,paper<0?0:paper+dt/900);
       const approach=1-Math.pow(1-paper,2.2);
       if(paper>.015){
-        const height=.166+(1-approach)*1.36;
+        const height=.185+(1-approach)*1.36;
         drawPaper(camera,0,paperSize,[0,0,0],1,[0,(1-approach)*.16,height,1],-.568);
       }
     }
