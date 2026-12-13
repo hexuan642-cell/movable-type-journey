@@ -725,6 +725,32 @@ svg.cabinet-hit-layer{width:100%;height:100%;overflow:visible}
 .cabinet-sort-hit{fill:transparent;pointer-events:all;cursor:pointer}
 .cabinet-sort-hit:is(:hover,:focus-visible,.sort-found){fill:#c78e4030;stroke:#d1a366;stroke-width:1.5}
 .cabinet-live .cabinet-sort[hidden]{display:none!important}
+.steps-art .steps-title.steps-title-layout{position:absolute;inset:0;width:auto;height:auto;translate:none;rotate:none;letter-spacing:normal;line-height:1;pointer-events:none}
+.steps-title-layout .poster-letter{font-size:9.3cqw;rotate:-90deg;font-weight:850}
+.steps-art .steps-gray{font-size:7cqw;letter-spacing:-.063em;rotate:-90deg;font-weight:800}
+.steps-art.type-selected .steps-title-layout,.steps-art.type-selected .steps-gray{opacity:0}
+.opening-playing .poster-cover .poster-letter,.opening-playing .poster-cover .water-word{
+  animation:letter-from-above .75s cubic-bezier(.35,.01,.59,1) var(--opening-delay,0s) both;
+}
+@keyframes letter-from-above{
+  0%{opacity:0;scale:.94;translate:-50% calc(-50% - 88svh)}
+  14%{opacity:1}
+  76%{opacity:1;scale:1.025;translate:-50% calc(-50% + 10px)}
+  88%{scale:1;translate:-50% calc(-50% - 4px)}
+  100%{opacity:1;scale:1;translate:-50% -50%}
+}
+.process-panel:not(.prep-panel) .steps-return{
+  border:0;padding:0;background:none;color:#adadad;font-weight:800;letter-spacing:-.065em;
+  font-size:clamp(21px,3.2vw,52px);rotate:-10deg;
+}
+.steps-return[data-return-in-flight]:not(:focus-visible){opacity:0}
+.return-in-flight{
+  position:fixed;z-index:19;translate:-50% -50%;font-weight:800;
+  letter-spacing:-.065em;line-height:normal;color:#adadad;text-decoration:none;
+  white-space:nowrap;transform-origin:50% 54%;cursor:pointer;
+}
+.return-in-flight[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.return-in-flight{display:none}}
 </style>
 </head>
 <body class="opening-pending">
@@ -1808,7 +1834,15 @@ function createSteps() {
   section.setAttribute('aria-labelledby','step-title');
   const art=document.createElement('div');
   art.className='poster-art steps-art';
-  art.innerHTML='<h2 class="steps-title" id="step-title">字的循环</h2><p class="sr-only">点击任意一枚木活字，进入对应工序。</p>';
+  placeWords(art,{
+    page:'steps',title:'字的循环',
+    black:[['字',9.25,81.55],['的',13.12,62.5],['循',10.4,39.7],['环',7.85,19.8]],
+    gray:[['CYCLE',15.05,81.55,.071],['OF',17.15,55.6,.071],['LETTERS',14.3,25.65,.071]]
+  });
+  const heading=$('h2',art);
+  heading.id='step-title';heading.className='steps-title steps-title-layout';
+  for(const word of $$('.water-word',art))word.classList.add('steps-gray');
+  art.insertAdjacentHTML('beforeend','<p class="sr-only">点击任意一枚木活字，进入对应工序。</p>');
   const links=stepTiles.map(({glyph,page,x,y,size},i)=>{
     const link=document.createElement('a');
     link.className='steps-jump';
@@ -2116,7 +2150,8 @@ function finishOpening() {
 function playOpening() {
   if (reduce.matches) {finishOpening();return;}
   const letters=$$('.poster-letter',coverArt);
-  letters.forEach((letter,i)=>letter.style.setProperty('--opening-delay',(.40+.053*i).toFixed(3)+'s'));
+  letters.forEach((letter,i)=>letter.style.setProperty('--opening-delay',(.25+.105*i).toFixed(3)+'s'));
+  $$('.water-word',coverArt).forEach((word,i)=>word.style.setProperty('--opening-delay',(.27+.12*i).toFixed(3)+'s'));
   letters.at(-1).addEventListener('animationend',finishOpening,{once:true});
   document.body.classList.replace('opening-pending','opening-playing');
 }
@@ -2304,16 +2339,10 @@ function dressPreparation(){
   art.append(caption);
   section.append(art);original.hidden=true;
   art.insertAdjacentHTML('beforeend','<div id="prep-film"><button type="button" class="prep-skip">结束演示</button></div><span class="sr-only prep-result" role="status"></span>');
-  const gray=document.createElement('span');
-  gray.className='water-word steps-gray';
-  gray.textContent='CYCLE OF LETTERS';
-  gray.setAttribute('aria-hidden','true');
-  gray.style.setProperty('--x','15%');gray.style.setProperty('--y','50%');
-  $('.steps-art').prepend(gray);
   for(const page of Object.keys(views)){
     const panel=$('#'+id(Number(page)));
     const back=document.createElement('a');
-    back.className='steps-return';back.href='#steps';back.textContent=Number(page)<=4?'RETURN':'↖ 返回工序';
+    back.className='steps-return';back.href='#steps';back.textContent='RETURN';
     back.setAttribute('aria-label','返回工序');
     back.addEventListener('click',event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();go('steps');});
     panel.append(back);
@@ -3413,7 +3442,7 @@ initChapters();
 function installMovingBlackLetters() {
   const panelType=$$('.panel').map(panel=>{
     const heading=$('.steps-title',panel);
-    if(heading){
+    if(heading&&!heading.classList.contains('steps-title-layout')){
       const label=heading.textContent;
       heading.setAttribute('aria-label',label);
       heading.replaceChildren(...[...label].map(character=>{
@@ -3473,7 +3502,7 @@ function installMovingBlackLetters() {
       const disable=reduce.matches||coarse.matches;
       const viewport=innerHeight||1;
       const chapterProgress=panel.id==='p01'
-        ?Math.max(.50,Math.min(1,.50+scrollY/(viewport*.48)))
+        ?1
         :Math.max(0,Math.min(1,(viewport-box.top)/(viewport*.79)));
       const artBox=art?.getBoundingClientRect();
       const radius=Math.max(84,Math.min(171,innerWidth*.085));
@@ -3778,6 +3807,82 @@ function installWrittenTransfer(){
 }
 installWrittenTransfer();
 installCabinetTransfer();
+function installRollingReturns(){
+  const anchors=$$('.steps-return');
+  const flight=document.createElement('a');
+  flight.className='return-in-flight';flight.textContent='RETURN';flight.href='#steps';
+  flight.hidden=true;flight.tabIndex=-1;flight.setAttribute('aria-hidden','true');
+  flight.addEventListener('click',event=>{
+    if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();go('steps');
+  });
+  document.body.append(flight);
+  let frame=0,masked=[];
+  const clamp=t=>Math.min(1,Math.max(0,t));
+  const mix=(a,b,t)=>a+(b-a)*t;
+  const smooth=t=>t*t*(3-2*t);
+  function look(anchor){
+    const style=getComputedStyle(anchor),box=anchor.getBoundingClientRect();
+    return {
+      x:box.left+box.width/2,y:box.top+box.height/2,
+      size:parseFloat(style.fontSize),angle:parseFloat(style.rotate)||0,
+      color:style.color
+    };
+  }
+  function mask(next){
+    for(const previous of masked)if(!next.includes(previous))previous.removeAttribute('data-return-in-flight');
+    for(const anchor of next)if(!masked.includes(anchor))anchor.setAttribute('data-return-in-flight','');
+    masked=next;
+  }
+  function draw(){
+    frame=0;
+    if(reduce.matches){
+      flight.hidden=true;mask([]);return;
+    }
+    const viewport=Math.max(1,innerHeight);
+    const index=anchors.findIndex((anchor,i)=>{
+      const box=anchor.closest('.panel').getBoundingClientRect();
+      if(box.top<=0||box.top>=viewport)return false;
+      const previous=i?anchors[i-1].closest('.panel').getBoundingClientRect():null;
+      return box.top<Math.min(viewport,(previous?.height||viewport));
+    });
+    if(index<0){flight.hidden=true;mask([]);return;}
+    const next=anchors[index],prev=anchors[index-1];
+    const bounds=next.closest('.panel').getBoundingClientRect();
+    const previousHeight=prev?prev.closest('.panel').getBoundingClientRect().height:viewport;
+    const span=Math.max(1,Math.min(viewport,previousHeight));
+    const t=clamp(1-bounds.top/span),e=smooth(t);
+    const destination=look(next);
+    const start=prev?look(prev):{
+      ...destination,y:bounds.top-span-60,size:destination.size*.88
+    };
+    // Work in viewport coordinates so the endpoints remain attached to their pages.
+    const roll=360*smooth(t);
+    const bend=Math.min(42,viewport*.045)*Math.sin(Math.PI*t);
+    const x=mix(start.x,destination.x,e);
+    const size=mix(start.size,destination.size,e);
+    const pathY=mix(start.y,destination.y,prev?e:1-Math.pow(1-t,1.85))+bend;
+    const y=Math.min(pathY,viewport-Math.max(13,size*.41));
+    const angle=mix(start.angle,destination.angle,e)+roll;
+    if(t<=.002||t>=.998){
+      flight.hidden=true;mask([]);return;
+    }
+    mask(prev?[prev,next]:[next]);
+    flight.hidden=false;
+    Object.assign(flight.style,{left:x+'px',top:y+'px',fontSize:size+'px',
+      rotate:angle+'deg',color:destination.color});
+    flight.dataset.chapter=next.closest('.panel').id;
+    flight.style.setProperty('--return-progress',t.toFixed(4));
+  }
+  function schedule(){if(!frame)frame=requestAnimationFrame(draw);}
+  addEventListener('scroll',schedule,{passive:true});
+  addEventListener('resize',schedule,{passive:true});
+  reduce.addEventListener?.('change',schedule);
+  document.fonts?.ready.then(schedule);
+  schedule();
+}
+installRollingReturns();
+
 
 
 updateProgress(1);requestAnimationFrame(()=>{
@@ -3785,8 +3890,13 @@ updateProgress(1);requestAnimationFrame(()=>{
   history.scrollRestoration='manual';
   go(initial===undefined?1:initial,true);
   blendOpeningScenes();
-  if (!location.hash || initial===1) playOpening();
-  else finishOpening();
+  if(initial===undefined||initial===1){
+    if(document.readyState==='complete')playOpening();
+    else addEventListener('load',()=>{
+      if(current===1&&scrollY<10)playOpening();
+      else finishOpening();
+    },{once:true});
+  }else finishOpening();
   scheduleRead();
 });
 </script>
