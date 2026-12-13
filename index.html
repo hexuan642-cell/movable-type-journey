@@ -921,6 +921,16 @@ html.palm-brush-held,html.palm-brush-held *{cursor:none!important}
 }
 .reassembly-sort img,.carved-sort-preview{filter:drop-shadow(.18cqw .36cqw .36cqw #30211960)}
 @media(prefers-reduced-motion:reduce){.reassembly-proof::before{transform:translate(.45cqw,.68cqw) scale(.98);opacity:.58}}
+
+.carving-done .carve-block .relief-model:not(.geometry-ready)+.writing-imprint{opacity:1}
+.carving-done .carve-block .relief-model:not(.geometry-ready)+.writing-imprint .ink-stroke{fill:#af7b50;mix-blend-mode:normal;filter:drop-shadow(1.6px 2px 1px #3922129c)}
+#p06 .cabinet-sort b,#p07 .reassembly-sort b,#p07 .reassembly-frame:not(.frame-live) .reassembly-slot[data-char]::after,
+#p08 .inking-frame:not(.frame-live) .ink-sort:not(.inked)::after{
+  color:#ac7950;text-shadow:1px 1px #805334,2px 2px #624025,4px 4px 3px #2b1b1399;
+}
+#p08 .inking-frame:not(.frame-live) .ink-sort.inked::after{
+  background-color:#785134;color:#14110d;text-shadow:1px 1px #4e3222,3px 3px 3px #2b1b1399;
+}
 </style>
 <!--
 Copyright 2018 The Ma Shan Zheng Project Authors (https://github.com/googlefonts/mashanzheng)
@@ -1532,6 +1542,7 @@ varying vec3 point;
 varying vec3 facade;
 varying vec2 grainUV;
 varying float material;
+varying vec2 receiverPoint;
 void main() {
   point=position/1024.0;
   facade=normal;
@@ -1547,8 +1558,17 @@ void main() {
   if(surface>12.5&&surface<14.5) form.z-=process.y*.146*(14.0-surface);
   if(surface>7.5&&surface<8.5) form.z-=process.y*.146*smoothstep(-.10,.22,point.z);
   if(process.x>1.5) form+=vec3(.86,-.43,-.21)*process.y;
+  receiverPoint=vec2(0.0);
+  if(castPlane.x>2.5){
+    bool glyph=(surface>27.5&&surface<29.5)||(surface>12.5&&surface<14.5);
+    if(!glyph){gl_Position=vec4(2.0,2.0,2.0,1.0);return;}
+    float rise=max(0.0,form.z-castPlane.y);
+    form.xy+=vec2(.54,.46)*rise*castPlane.w;
+    receiverPoint=form.xy;
+    form.z=castPlane.y+.0017;
+  }
   vec3 world=form*placement.w+placement.xyz;
-  if(castPlane.x>0.5){
+  if(castPlane.x>0.5&&castPlane.x<2.5){
     if(castPlane.x>1.5){
       float lift=clamp(world.z-castPlane.y,0.0,1.85);
       world.xy+=vec2(.36,.31)*lift*castPlane.w;
@@ -1570,12 +1590,14 @@ uniform vec3 eye;
 uniform sampler2D bark;
 uniform float stock;
 uniform float objectAlpha;
+uniform float typeInk;
 uniform vec4 castPlane;
 uniform vec3 process;
 varying vec3 point;
 varying vec3 facade;
 varying vec2 grainUV;
 varying float material;
+varying vec2 receiverPoint;
 float hash3(vec3 p){
   p=fract(p*.3183099+vec3(.173,.381,.519));
   p*=19.27;
@@ -1614,6 +1636,12 @@ void main(){
   if(process.x>1.5 && point.x<.9999) discard;
   if(castPlane.x>.5){
     float alpha=castPlane.z*objectAlpha;
+    if(castPlane.x>2.5){
+      if(material>12.5&&material<=13.065)discard;
+      float edge=max(abs(receiverPoint.x),abs(receiverPoint.y));
+      alpha*=1.0-smoothstep(.47,.51,edge);
+      if(alpha<=.005)discard;
+    }
     gl_FragColor=vec4(vec3(.16,.108,.076)*alpha,alpha);
     return;
   }
@@ -1676,11 +1704,9 @@ void main(){
   }else if(material>26.5||(material>1.5&&material<4.5)){
     float ink=(material>27.5&&material<28.5)||(material>3.5&&material<4.5)?1.0:0.0;
     float flank=material>28.5||(material>2.5&&material<3.5)?1.0:0.0;
+    ink*=typeInk;
     paint=typeWood(point,n,ink,flank,material>26.5?1.0:stock);
-    float wet=clamp(-process.z,0.0,1.0)*ink;
-    float film=noise3(point*vec3(22.0,130.0,68.0));
-    paint=mix(paint,vec3(.007,.010,.012)*(.75+film*.39),wet*.88);
-    sheenAmount=mix(mix(.06,.058,ink),.53,wet);
+    sheenAmount=mix(.06,.058,ink);
   }else if(material>19.5){
     bool side=material>20.5&&material<22.5;
     vec3 p=side?point.zxy:point;
@@ -1708,7 +1734,7 @@ void main(){
     else if(material>18.5){paint=mix(vec3(.36,.214,.092),vec3(.66,.43,.21),streak*.59);sheenAmount=.058;}
     else{paint=vec3(.072,.057,.047)*(.84+streak*.39);sheenAmount=.26;}
   }else if(material>12.5){
-    float ink=smoothstep(13.66,14.0,material)*process.y;
+    float ink=smoothstep(13.66,14.0,material)*process.y*typeInk;
     float bevel=clamp((material-13.0)*(14.0-material)*4.0,0.0,1.0)*process.y;
     paint=typeWood(point,n,ink,bevel,1.0);
   }else if(material>7.5&&material<8.5&&process.y>.001&&process.x<.5){
@@ -1870,10 +1896,10 @@ function figurePipeline(gl,program,mesh,wood,stock=0) {
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(0,0,0,0);
   const uniforms={};
-  for(const name of ['eye','right','up','forward','zoom','centerShift','process','objectAlpha','placement','castPlane']) uniforms[name]=gl.getUniformLocation(program,name);
+  for(const name of ['eye','right','up','forward','zoom','centerShift','process','objectAlpha','placement','castPlane','typeInk']) uniforms[name]=gl.getUniformLocation(program,name);
   const stencil=gl.getContextAttributes()?.stencil;
   const positions=new Int16Array(mesh.buffer,mesh.byteOffset,mesh.byteLength/2);
-  const rangeFloor=new Map();
+  const rangeFloor=new Map(),receiverTops=new Map();
   const noCast=[0,0,0,0];
   function base(axis,first,count){
     const key=first*3+axis;
@@ -1883,6 +1909,41 @@ function figurePipeline(gl,program,mesh,wood,stock=0) {
       rangeFloor.set(key,floor/1024);
     }
     return rangeFloor.get(key);
+  }
+  function stampShadow(){
+    const stamp=(figureShadowStencil.get(gl)||0)%254+1;
+    if(stamp===1)gl.clear(gl.STENCIL_BUFFER_BIT);
+    figureShadowStencil.set(gl,stamp);
+    gl.stencilFunc(gl.NOTEQUAL,stamp,255);
+  }
+  function reliefShadow(first,count,providedHeight){
+    if(providedHeight===true&&!receiverTops.has(first)){
+      let height=-Infinity;
+      for(let i=first*9,end=(first+count)*9;i<end;i+=9){
+        if(positions[i+8]===27)height=Math.max(height,positions[i+2]/1024);
+      }
+      receiverTops.set(first,height);
+    }
+    const height=providedHeight===true?receiverTops.get(first):providedHeight;
+    if(!Number.isFinite(height))return;
+    const wasBlended=gl.isEnabled(gl.BLEND);
+    gl.enable(gl.STENCIL_TEST);
+    gl.stencilMask(255);
+    gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE);
+    gl.depthMask(false);
+    gl.enable(gl.BLEND);
+    // The raised geometry masks the light on the existing wood color. The solid
+    // depth buffer keeps the shadow behind the raised strokes and on the block.
+    gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
+    for(const [spread,strength] of [[1.05,.115],[.67,.19]]){
+      stampShadow();
+      gl.uniform4f(uniforms.castPlane,3,height,strength,spread);
+      gl.drawArrays(gl.TRIANGLES,first,count);
+    }
+    gl.disable(gl.STENCIL_TEST);
+    gl.depthMask(true);
+    gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    if(!wasBlended)gl.disable(gl.BLEND);
   }
   function shadow(view,first,count,placement,ground){
     const axis=view.floorAxis;
@@ -1897,10 +1958,7 @@ function figurePipeline(gl,program,mesh,wood,stock=0) {
     gl.blendFuncSeparate(gl.ONE_MINUS_DST_ALPHA,gl.ONE,gl.ONE_MINUS_DST_ALPHA,gl.ONE);
     const samples=count>32000?[[.96,.020],[.32,.047]]:[[1.04,.014],[.66,.020],[.29,.034]];
     for(const [spread,strength] of samples){
-      const stamp=(figureShadowStencil.get(gl)||0)%254+1;
-      if(stamp===1)gl.clear(gl.STENCIL_BUFFER_BIT);
-      figureShadowStencil.set(gl,stamp);
-      gl.stencilFunc(gl.NOTEQUAL,stamp,255);
+      stampShadow();
       gl.uniform4f(uniforms.castPlane,axis,floor,strength,spread);
       gl.drawArrays(gl.TRIANGLES,first,count);
     }
@@ -1911,7 +1969,7 @@ function figurePipeline(gl,program,mesh,wood,stock=0) {
     if(!wasBlended)gl.disable(gl.BLEND);
   }
   figureBindings.delete(gl);
-  return (view,first,count,process=[0,0,0],alpha=1,placement=[0,0,0,1],ground)=>{
+  return (view,first,count,process=[0,0,0],alpha=1,placement=[0,0,0,1],ground,type)=>{
     if(figureBindings.get(gl)!==buffer){
       figureBindings.set(gl,buffer);
       gl.useProgram(program);
@@ -1924,6 +1982,7 @@ function figurePipeline(gl,program,mesh,wood,stock=0) {
     }
     gl.uniform4fv(uniforms.placement,placement);
     gl.uniform1f(uniforms.objectAlpha,alpha);
+    gl.uniform1f(uniforms.typeInk,type?.ink??1);
     gl.uniform3fv(uniforms.process,process);
     for(const name of ['eye','right','up','forward']) gl.uniform3fv(uniforms[name],view[name]);
     gl.uniform2fv(uniforms.zoom,view.zoom);
@@ -1931,6 +1990,7 @@ function figurePipeline(gl,program,mesh,wood,stock=0) {
     if(stencil&&ground!==false&&alpha>.045)shadow(view,first,count,placement,ground);
     gl.uniform4fv(uniforms.castPlane,noCast);
     gl.drawArrays(gl.TRIANGLES,first,count);
+    if(stencil&&type?.receiver!==undefined&&alpha>=.995)reliefShadow(first,count,type.receiver);
   };
 }
 async function putFigure(subject,board,fitWood=true,customMesh=null) {
@@ -2004,7 +2064,11 @@ async function putFigure(subject,board,fitWood=true,customMesh=null) {
       view=figureView(false,pitch,yaw,{az:35,tilt:47,roll:-.1});
       const blankZoom=Math.min(3.85,2.4*size.w/size.h);
       view.zoom=[blankZoom*size.h/size.w,blankZoom];
-      if(reliefCount&&machining.carve>0){drawModel(view,reliefFirst,reliefCount,[0,machining.carve,1]);return;}
+      if(reliefCount&&machining.carve>0){
+        const receiver=241/1024-.146*machining.carve;
+        drawModel(view,reliefFirst,reliefCount,[0,machining.carve,1],1,undefined,undefined,{ink:0,receiver});
+        return;
+      }
       const reveal=Math.min(1,(separate-.48)/.48);
       if(reveal>=1){drawModel(view,blankFirst,blankCount,[0,0,polish]);return;}
       gl.enable(gl.BLEND);
@@ -3200,21 +3264,21 @@ const cabinetAssets=(()=>{
     return pending;
   }
   function renderer(canvas,asset){
-    const gl=canvas.getContext('webgl',{alpha:true,depth:true,antialias:true,preserveDrawingBuffer:true});
+    const gl=canvas.getContext('webgl',{alpha:true,depth:true,antialias:true,stencil:true,preserveDrawingBuffer:true});
     const program=gl&&makeFigureProgram(gl);
     if(!program)return null;
     const draw=figurePipeline(gl,program,asset.bytes,null,1);
-    return (char,pitch=0,yaw=0,tilt=40)=>{
+    return (char,pitch=0,yaw=0,tilt=40,ink=0)=>{
       const group=asset.groups.get(char);
       if(!group)return;
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-      draw(figureView(false,pitch,yaw,{az:35,tilt,roll:-.08}),...group);
+      draw(figureView(false,pitch,yaw,{az:35,tilt,roll:-.08}),...group,undefined,1,undefined,undefined,{ink,receiver:true});
     };
   }
   let preview=null,paint=null;
   const sprites=new Map();
-  async function previews(cells){
+  async function previews(cells,ink=0){
     const asset=await load();
     if(!preview){
       preview=document.createElement('canvas');preview.width=preview.height=192;
@@ -3226,10 +3290,10 @@ const cabinetAssets=(()=>{
       const char=cell.dataset.char;
       if(!asset.groups.has(char))continue;
       const angle=cell.dataset.portrait;
-      const key=angle?char+':'+angle:char;
+      const key=JSON.stringify([char,angle,ink]);
       if(!sprites.has(key)){
         const [pitch,yaw,tilt]=angle?angle.split(',').map(Number):[3,0,36];
-        paint(char,pitch,yaw,tilt);sprites.set(key,preview.toDataURL());
+        paint(char,pitch,yaw,tilt,ink);sprites.set(key,preview.toDataURL());
       }
       const image=$('img',cell);
       if(image&&image.src!==sprites.get(key))image.src=sprites.get(key);
@@ -3342,7 +3406,7 @@ function mountCabinetScene(stage, cabinet, rows){
       sorts.forEach((button,j)=>{
         const x=(j-2.5)*.389, glyph=button.dataset.char;
         const range=sortRanges.get(glyph);
-        if(range&&!(woodHidden&&glyph==='木'))drawSorts(camera,...range,[0,1,1],1,[x,yy,zz,.235],false);
+        if(range&&!(woodHidden&&glyph==='木'))drawSorts(camera,...range,[0,1,1],1,[x,yy,zz,.235],false,{ink:0,receiver:true});
         const shape=[[-.164,.155,.07],[.164,.155,.07],[.169,-.164,.07],[.169,-.164,-.066],[-.169,-.164,-.066],[-.169,-.164,.07]];
         polygon(cells[j],shape.map(([dx,dy,dz])=>project([x+dx,yy+dy,zz+dz])));
         targets.get(button)?.setAttribute('points',shape.map(([dx,dy,dz])=>project([x+dx,yy+dy,zz+dz]).join(',')).join(' '));
@@ -3574,7 +3638,7 @@ function installDrawerWoodFlight(){
     conceal(source,destination);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.viewport(Math.round(x*d-size/2),Math.round(h-y*d-size/2),size,size);
-    draw(camera,...group);
+    draw(camera,...group,undefined,1,undefined,undefined,{ink:0,receiver:true});
   }
   function schedule(){if(!queued)queued=requestAnimationFrame(paint);}
   addEventListener('scroll',schedule,{passive:true});
@@ -3749,7 +3813,7 @@ function mountLayoutFrame(bed,slots,inking=false){
       slot.style.clipPath='polygon('+region.map(([a,b])=>project(x+a,y+b,inking?.128:-.255)).join(',')+')';
       const range=asset.groups.get(slot.dataset.char);
       wet[i]=approach(wet[i],Number(inking&&slot.classList.contains('inked')));
-      if(range)drawSorts(camera,...range,[0,0,inking?-wet[i]:0],1,[x,y,-.009,.58],false);
+      if(range)drawSorts(camera,...range,[0,0,0],1,[x,y,-.009,.58],false,{ink:wet[i],receiver:true});
 
     });
     if(inking&&drawPaper&&bed.classList.contains('has-ink-paper')){
@@ -3885,7 +3949,7 @@ function showCarvedPreviews(stage,cells) {
       img.alt='';
       cell.append(img);
     }
-    cabinetAssets.previews(cells).catch(()=>{});
+    cabinetAssets.previews(cells,1).catch(()=>{});
   });
   observer.observe(stage);
   stage.sortPreviewObserver=observer;
