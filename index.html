@@ -2748,7 +2748,13 @@ function mountCabinetScene(stage, cabinet, rows){
       open=i;match=char;
       if(drawBoards){
         toggleHits();
-        alive=true;schedule();
+        alive=true;
+        setTimeout(()=>{
+          if(open!==i||!cabinet.isConnected)return;
+          cancelAnimationFrame(frame);frame=0;
+          previous=performance.now()-48;
+          paint(performance.now());
+        },0);
       }else schedule();
     },
     target(button){return (targets.get(button)||button).getBoundingClientRect();}
