@@ -948,6 +948,9 @@ html.palm-brush-held,html.palm-brush-held *{cursor:none!important}
 .inking-art .inking-copy span{position:absolute;display:block;transform-origin:0 0}
 .inking-art .inking-copy .ink-reference-run{font-family:'Ink Reference Caption',sans-serif}
 .inking-panel .steps-return{font-family:'Ink Reference Latin',Arial,sans-serif;font-weight:400;right:2.35%;bottom:4.25%;font-size:5.67cqw;rotate:6deg;scale:.94 1;transform-origin:right center}
+
+.layout-frame-flight{z-index:8}
+.reassembly-frame.frame-in-flight>canvas{visibility:hidden}
 </style>
 <!-- Embedded font attributions
 Noto Sans CJK. Copyright 2010–2012 Google Corporation. https://github.com/notofonts/noto-cjk
@@ -3888,19 +3891,83 @@ function dressLayout(){
   section.append(art);
   section.classList.add('poster-panel','prep-panel','reassembly-panel');
 }
+let sharedLayoutFrameAssets;
+const layoutFrameStates=new WeakMap();
+function layoutFrameAssets(){
+  if(!sharedLayoutFrameAssets){
+    sharedLayoutFrameAssets=Promise.all([
+      figureGeometry(layoutFrameGeometry),cabinetAssets.load(),figureGeometry(inkPaperGeometry)
+    ]).then(([frame,sorts,paper])=>({frame,sorts,paper}));
+  }
+  return sharedLayoutFrameAssets;
+}
+function layoutFramePose(inking,tick){
+  const swing=Math.sin(tick/3800),lift=Math.sin(tick/4400);
+  return inking?{az:37.39+7*swing,tilt:37.33+4*lift,roll:-.1775+.023*swing,distance:7.39987,zoom:3.48879,shift:[.02695,.18121]}
+    :{az:34.7+13*swing,tilt:37.14+7*lift,roll:-.514+.035*swing,distance:7.06284,zoom:2.9078,shift:[-.05585,.17062]};
+}
+function layoutFrameCamera(pose,width,height){
+  const camera=figureView(false,0,0,pose);
+  camera.eye=camera.eye.map(component=>component*pose.distance/3.75);
+  camera.zoom=[pose.zoom*height/width,pose.zoom];
+  camera.centerShift=pose.shift;
+  return camera;
+}
+const layoutSortCenters=words.map((_,i)=>[(i%3-1)*.72,(1-Math.floor(i/3))*.72]);
+function layoutFrameRenderer(gl,asset){
+  const frameProgram=makeFigureProgram(gl),sortProgram=makeFigureProgram(gl);
+  if(!frameProgram||!sortProgram)return null;
+  const drawFrame=figurePipeline(gl,frameProgram,asset.frame,null);
+  const drawSort=figurePipeline(gl,sortProgram,asset.sorts.bytes,null);
+  const drawPaper=figurePipeline(gl,frameProgram,asset.paper,null);
+  function transparent(alpha,draw){
+    if(alpha>=.995){draw(1);return;}
+    if(alpha<=.005)return;
+    gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    draw(alpha);
+    gl.disable(gl.BLEND);
+  }
+  return (camera,{division,lock,sorts,paper})=>{
+    drawFrame(camera,...layoutFrameParts.case);
+    if(division>.008)drawFrame(camera,...layoutFrameParts.bamboo,[0,0,0],1,[(1-division)*.21,0,-(1-division)*.22,1],-.568);
+    if(lock>.008){
+      const insertion=1-lock;
+      drawFrame(camera,...layoutFrameParts.pressure,[0,0,0],1,[0,0,insertion*.11,1],-.568);
+      drawFrame(camera,...layoutFrameParts.wedge,[0,0,0],1,[insertion*.22,0,insertion*.16,1],-.568);
+    }
+    sorts.forEach(({char,ink,alpha=1},i)=>{
+      const range=asset.sorts.groups.get(char);
+      if(!range)return;
+      const [x,y]=layoutSortCenters[i];
+      transparent(alpha,opacity=>drawSort(camera,...range,[0,0,0],opacity,[x,y,-.009,.58],false,{ink,receiver:true}));
+    });
+    if(paper){
+      transparent(paper.alpha??1,opacity=>drawPaper(camera,0,asset.paper.length/18,[0,0,0],opacity,[0,paper.y,paper.z,1],-.568));
+    }
+  };
+}
 function mountLayoutFrame(bed,slots,inking=false){
   const canvas=$('canvas',bed);
-  let visible=false,drawFrame,drawSorts,drawPaper,paperSize,asset,sizeKey='',tick=0,then=0;
+  let visible=false,paintWood,gl,sizeKey='',tick=0,then=0,loading=false;
   let division=inking?1:0,lock=inking?1:0,raf=0,paper=-1;
   const wet=slots.map(()=>0);
-  const centers=slots.map((_,i)=>[(i%3-1)*.72,(1-Math.floor(i/3))*.72]);
   const dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
-  const schedule=()=>{if(visible&&drawFrame&&!raf)raf=requestAnimationFrame(paint);};
+  const schedule=()=>{if(visible&&paintWood&&!raf)raf=requestAnimationFrame(paint);};
   const changes=new MutationObserver(schedule);
   changes.observe(bed,{attributes:true,subtree:true,attributeFilter:['data-char','class']});
+  function state(){
+    const landing=1-Math.pow(1-Math.max(0,paper),2.2);
+    return {
+      pose:layoutFramePose(inking,tick),division,lock,
+      sorts:slots.map((slot,i)=>({char:slot.dataset.char,ink:wet[i]})),
+      paper:paper>.015?{y:(1-landing)*.16,z:.185+(1-landing)*1.36}:null
+    };
+  }
+  layoutFrameStates.set(bed,state);
   function paint(time){
     raf=0;
-    if(!bed.isConnected||!visible)return;
+    if(!bed.isConnected||!visible||bed.classList.contains('frame-in-flight'))return;
     const still=reduce.matches;
     if(!still&&then&&time-then<27){schedule();return;}
     const dt=then?Math.min(time-then,64):16;
@@ -3917,16 +3984,8 @@ function mountLayoutFrame(bed,slots,inking=false){
     const approach=(n,wanted)=>still?wanted:n+(wanted-n)*(1-Math.exp(-dt/135));
     division=approach(division,Number(bed.classList.contains('divided')));
     lock=approach(lock,Number(bed.classList.contains('locked')));
-    // Orbit around the reference pose. The canvas extends past the full sweep of the solid frame.
-    const swing=Math.sin(tick/3800);
-    const lift=Math.sin(tick/4400);
-    const angle=inking?{az:37.39+7*swing,tilt:37.33+4*lift,roll:-.1775+.023*swing}
-      :{az:34.7+13*swing,tilt:37.14+7*lift,roll:-.514+.035*swing};
-    const camera=figureView(false,0,0,angle);
-    const distance=inking?7.39987:7.06284,zoom=inking?3.48879:2.9078;
-    camera.eye=camera.eye.map(component=>component*distance/3.75);
-    camera.zoom=[zoom*height/width,zoom];
-    camera.centerShift=inking?[.02695,.18121]:[-.05585,.17062];
+    if(inking&&bed.classList.contains('has-ink-paper'))paper=still?1:Math.min(1,paper<0?0:paper+dt/900);
+    const camera=layoutFrameCamera(layoutFramePose(inking,tick),width,height);
     function project(x,y,z){
       const offset=[x,y,z].map((v,i)=>v-camera.eye[i]);
       const depth=dot(camera.forward,offset);
@@ -3934,68 +3993,133 @@ function mountLayoutFrame(bed,slots,inking=false){
       const v=(1-dot(camera.up,offset)*camera.zoom[1]/depth-camera.centerShift[1])*50;
       return u.toFixed(3)+'% '+v.toFixed(3)+'%';
     }
-    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    drawFrame(camera,...layoutFrameParts.case);
-    if(division>.008)drawFrame(camera,...layoutFrameParts.bamboo,[0,0,0],1,[(1-division)*.21,0,-(1-division)*.22,1],-.568);
-    if(lock>.008){
-      const insertion=1-lock;
-      drawFrame(camera,...layoutFrameParts.pressure,[0,0,0],1,[0,0,insertion*.11,1],-.568);
-      drawFrame(camera,...layoutFrameParts.wedge,[0,0,0],1,[insertion*.22,0,insertion*.16,1],-.568);
-    }
     slots.forEach((slot,i)=>{
-      const [x,y]=centers[i];
+      const [x,y]=layoutSortCenters[i];
       const region=[[-.32,.32],[.32,.32],[.32,-.32],[-.32,-.32]];
       slot.style.clipPath='polygon('+region.map(([a,b])=>project(x+a,y+b,inking?.128:-.255)).join(',')+')';
-      const range=asset.groups.get(slot.dataset.char);
       wet[i]=approach(wet[i],Number(inking&&slot.classList.contains('inked')));
-      if(range)drawSorts(camera,...range,[0,0,0],1,[x,y,-.009,.58],false,{ink:wet[i],receiver:true});
-
     });
-    if(inking&&drawPaper&&bed.classList.contains('has-ink-paper')){
-      paper=still?1:Math.min(1,paper<0?0:paper+dt/900);
-      const approach=1-Math.pow(1-paper,2.2);
-      if(paper>.015){
-        const height=.185+(1-approach)*1.36;
-        drawPaper(camera,0,paperSize,[0,0,0],1,[0,(1-approach)*.16,height,1],-.568);
-      }
-    }
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    paintWood(camera,state());
     if(!still)schedule();
   }
-  let gl;
   const resize=new ResizeObserver(schedule);
   resize.observe(bed);
   reduce.addEventListener('change',schedule);
-  let loading=false;
   const observer=new IntersectionObserver(async ([entry])=>{
     visible=entry.isIntersecting;then=0;
     if(!visible)return;
     if(loading){schedule();return;}
     loading=true;
     gl=canvas.getContext('webgl',{alpha:true,antialias:true,depth:true,stencil:true});
-    const frameProgram=gl&&makeFigureProgram(gl);
-    const sortProgram=gl&&makeFigureProgram(gl);
-    if(!frameProgram||!sortProgram)return;
+    if(!gl)return;
     try{
-      let bytes;
-      let paperMesh;
-      [bytes,asset,paperMesh]=await Promise.all([figureGeometry(layoutFrameGeometry),cabinetAssets.load(),inking?figureGeometry(inkPaperGeometry):null]);
+      const asset=await layoutFrameAssets();
       if(!bed.isConnected)return;
-      drawFrame=figurePipeline(gl,frameProgram,bytes,null);
-      drawSorts=figurePipeline(gl,sortProgram,asset.bytes,null);
-      if(paperMesh){
-        paperSize=paperMesh.length/18;
-        drawPaper=figurePipeline(gl,frameProgram,paperMesh,null);
-      }
+      paintWood=layoutFrameRenderer(gl,asset);
+      if(!paintWood)return;
       bed.classList.add('frame-live');
       schedule();
     }catch{}
   });
   observer.observe(bed);
   return ()=>{
+    layoutFrameStates.delete(bed);
     cancelAnimationFrame(raf);observer.disconnect();resize.disconnect();changes.disconnect();
     reduce.removeEventListener('change',schedule);
     gl?.getExtension('WEBGL_lose_context')?.loseContext();
   };
+}
+function installLayoutFrameFlight(){
+  const leaving=$('#p07'), entering=$('#p08');
+  const canvas=document.createElement('canvas');
+  canvas.className='layout-frame-flight wood-transfer';
+  canvas.hidden=true;canvas.setAttribute('aria-hidden','true');document.body.append(canvas);
+  let gl,paintWood,raf=0,ready,hidden=[];
+  const mix=(a,b,t)=>a+(b-a)*t;
+  const smooth=t=>t*t*(3-2*t);
+  const clamp=t=>Math.max(0,Math.min(1,t));
+  function conceal(frames){
+    if(hidden.length===frames.length&&hidden.every((frame,i)=>frame===frames[i]))return;
+    hidden.forEach(frame=>frame.classList.remove('frame-in-flight'));
+    hidden=frames;
+    hidden.forEach(frame=>frame.classList.add('frame-in-flight'));
+  }
+  function clear(){canvas.hidden=true;conceal([]);}
+  function prepare(){
+    if(ready||reduce.matches)return;
+    ready=layoutFrameAssets().then(asset=>{
+      gl=canvas.getContext('webgl',{alpha:true,antialias:true,depth:true,stencil:true});
+      if(gl)paintWood=layoutFrameRenderer(gl,asset);
+      schedule();
+    }).catch(()=>{});
+  }
+  const near=new IntersectionObserver(([entry])=>{if(entry.isIntersecting)prepare();});
+  near.observe(leaving);
+  const liveFrames=new MutationObserver(schedule);
+  for(const panel of [leaving,entering]){
+    liveFrames.observe($('.stage',panel),{attributes:true,subtree:true,attributeFilter:['class']});
+  }
+  canvas.addEventListener('webglcontextlost',()=>{paintWood=null;clear();});
+  function draw(){
+    raf=0;
+    const next=entering.getBoundingClientRect();
+    const progress=clamp(1-next.top/Math.max(1,innerHeight));
+    if(reduce.matches||progress<=.002||progress>=.998){clear();return;}
+    const from=$('.reassembly-frame.frame-live',leaving),to=$('.inking-frame.frame-live',entering);
+    if(!paintWood){prepare();return;}
+    if(!from||!to){clear();return;}
+    const source=layoutFrameStates.get(from)?.(),target=layoutFrameStates.get(to)?.();
+    if(!source||!target){clear();return;}
+    const a=from.getBoundingClientRect(),b=to.getBoundingClientRect();
+    if(!a.width||!a.height||!b.width||!b.height){clear();return;}
+    const t=smooth(progress),arc=Math.sin(Math.PI*t);
+    const width=mix(a.width,b.width,t),height=mix(a.height,b.height,t);
+    const x=mix(a.left+a.width/2,b.left+b.width/2,t);
+    const y=mix(a.top+a.height/2,b.top+b.height/2,t)-innerHeight*.044*arc;
+    const pose={
+      az:mix(source.pose.az,target.pose.az,t)+360*t,
+      tilt:mix(source.pose.tilt,target.pose.tilt,t)+10*arc,
+      roll:mix(source.pose.roll,target.pose.roll,t)+.12*arc,
+      distance:mix(source.pose.distance,target.pose.distance,t),
+      zoom:mix(source.pose.zoom,target.pose.zoom,t),
+      shift:source.pose.shift.map((value,i)=>mix(value,target.pose.shift[i],t))
+    };
+    const camera=layoutFrameCamera(pose,width,height);
+    // Lift the two local viewports into one full-window projection during the orbit.
+    // This retains both endpoint perspectives and leaves room for the rotating corners.
+    camera.zoom[0]*=width/innerWidth;
+    camera.zoom[1]*=height/innerHeight;
+    camera.centerShift=[
+      x*2/innerWidth-1+pose.shift[0]*width/innerWidth,
+      1-y*2/innerHeight+pose.shift[1]*height/innerHeight
+    ];
+    const finishing=smooth(clamp((t-.64)/.35));
+    const sorts=target.sorts.map((sort,i)=>{
+      const start=source.sorts[i];
+      if(start.char===sort.char)return {...sort,ink:mix(start.ink,sort.ink,t)};
+      return finishing<=0?start:{...sort,alpha:finishing};
+    });
+    const state={
+      division:mix(source.division,target.division,finishing),
+      lock:mix(source.lock,target.lock,finishing),
+      sorts,
+      paper:target.paper&&finishing>0?{...target.paper,alpha:finishing}:null
+    };
+    const dpr=Math.min(devicePixelRatio||1,1.55,1600/innerWidth,1150/innerHeight);
+    const w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+    canvas.hidden=false;
+    gl.viewport(0,0,w,h);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    paintWood(camera,state);
+    conceal([from,to]);
+  }
+  function schedule(){if(!raf)raf=requestAnimationFrame(draw);}
+  addEventListener('scroll',schedule,{passive:true});
+  addEventListener('resize',schedule,{passive:true});
+  reduce.addEventListener('change',schedule);
+  schedule();
 }
 function setupLayout() {
   const {stage,tray}=views[7];
@@ -4882,6 +5006,7 @@ function installWrittenTransfer(){
 installWrittenTransfer();
 installCabinetTransfer();
 installDrawerWoodFlight();
+installLayoutFrameFlight();
 function installRollingReturns(){
   const anchors=$$('.steps-return');
   const flight=document.createElement('a');
