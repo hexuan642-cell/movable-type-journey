@@ -492,7 +492,6 @@ h2{font:750 clamp(38px,4.65vw,76px)/1.12 var(--serif);margin:0 0 25px;letter-spa
 .prep-stage[data-work] .prep-object.plane::after{pointer-events:none}
 .prep-plane-model .geometry-canvas{filter:drop-shadow(.18cqw .46cqw .45cqw #2d201d46)}
 .prep-art .prep-wood .geometry-canvas{filter:drop-shadow(.2cqw .45cqw .55cqw #31231830)}
-.prep-stage[data-stock=raw]:not([data-work]) .prep-display>.prep-wood{left:32%;top:26%;width:76%;height:52%}
 .writing-art{width:min(100%,159.3svh);aspect-ratio:1.593}
 .writing-art .poster-letter{font-size:8.55cqw}
 .writing-art .stage{position:absolute;display:block;inset:0;min-height:0;overflow:visible}
@@ -524,7 +523,11 @@ h2{font:750 clamp(38px,4.65vw,76px)/1.12 var(--serif);margin:0 0 25px;letter-spa
 .prep-art .prep-copy p:first-child,.writing-art .prep-copy p:first-child{margin-left:7.6cqw}
 .prep-art .prep-copy p:first-child{rotate:4deg}
 .prep-art .prep-copy p:last-child{rotate:-3deg}
-.prep-stage[data-stock=raw]:not([data-work]) .prep-display>.prep-wood{left:30.7%;top:24%;width:73%;height:54%;filter:brightness(.83)}
+.prep-stage[data-stock=raw] .prep-display>.prep-wood{
+  left:calc(30.7% + var(--work-zoom,0)*5.3%);top:calc(24% + var(--work-zoom,0)*7%);
+  width:calc(73% - var(--work-zoom,0)*17%);height:calc(54% - var(--work-zoom,0)*11%);
+  filter:brightness(calc(.83 + var(--work-zoom,0)*.17));
+}
 .prep-stage .prep-object.ruler{left:37%;top:16%;width:14.6%;height:34%}
 .prep-stage .prep-object.saw{left:68%;top:3%;width:23%;height:26%}
 .prep-stage .prep-object.plane{left:66%;top:66%;width:25%;height:31%}
@@ -557,7 +560,7 @@ h2{font:750 clamp(38px,4.65vw,76px)/1.12 var(--serif);margin:0 0 25px;letter-spa
 .prep-art .prep-copy p:last-child{rotate:-1.35deg}
 .prep-stage .prep-object:not(.prep-in-use){transition:scale .48s cubic-bezier(.23,.72,.32,1),opacity .45s}
 .prep-stage:not([data-work]) .prep-object:is(:hover,:focus-visible){scale:1.105}
-.prep-in-use:focus-visible{outline:none}
+.prep-art .prep-object.prep-in-use:focus-visible{outline:none}
 .prep-art .prep-copy{inset:auto auto 4.7% 3.7%;row-gap:.58cqw;font-size:1.40cqw;line-height:1.34}
 .prep-art .prep-copy p{width:max-content}
 .prep-art .prep-copy p:first-child{margin-left:7.5cqw;rotate:3.2deg;transform-origin:left}
@@ -1051,7 +1054,7 @@ html.palm-brush-held,html.palm-brush-held *{cursor:none!important}
   font:400 clamp(12px,1.46cqw,28px)/1.2 "PingFang SC","Microsoft YaHei",sans-serif;
 }
 .plate-open .operation-hint,.steps-art.type-selected .operation-hint,
-.prep-art:has(.prep-stage[data-work]) .operation-hint,
+.prep-art:has(.prep-stage[data-work=plane]) .operation-hint,
 .writing-art:has(.writing-ready,.writing-marked,.carving-active,.carving-done) .operation-hint,
 .inking-art:has(.inking-active,.has-ink-paper) .operation-hint{visibility:hidden}
 .peel-corner::after{
@@ -1077,6 +1080,32 @@ html.palm-brush-held,html.palm-brush-held *{cursor:none!important}
 .poster-wood[data-model-preview]>img{
   filter:drop-shadow(.2cqw .46cqw .49cqw #281b154d);
 }
+.prep-tool-shadow{
+  position:absolute;inset:0;pointer-events:none;z-index:-1;
+  translate:.46cqw .72cqw;
+  filter:brightness(0) blur(.34cqw);opacity:.25;
+}
+.prep-stage .prep-tool-shadow :is(i,b){pointer-events:none!important;filter:none}
+.prep-stage :is(.saw,.ruler)>.prep-tool-model [data-side="0"]{filter:none}
+.prep-stage .prep-object.prep-in-use[data-contact]{
+  translate:var(--contact-x) var(--contact-y);transform:none;
+}
+.prep-stage .prep-object.saw[data-contact]>.prep-tool-model{
+  transform:rotateZ(var(--contact-angle));
+}
+.prep-stage .prep-object.plane[data-contact]>.prep-tool-model{
+  transform:rotateZ(-12deg);
+}
+.prep-effects[data-contact] .prep-kerf{display:none}
+.prep-effects[data-contact] .demo-chips{
+  inset:auto;left:var(--chip-x);top:var(--chip-y);
+  width:1px;height:1px;
+}
+.prep-effects[data-work=saw][data-contact] .demo-chips i{
+  width:clamp(1px,.23cqw,4px);height:clamp(1px,.13cqw,2px);
+}
+.peeling-frame.frame-in-flight.proof-stays>canvas{visibility:visible}
+.return-finale-stage.frame-in-flight :is(.return-film,.return-frame-hit,.return-frame-caption){visibility:hidden}
 </style>
 <!-- Embedded font attributions
 Noto Sans CJK. Copyright 2010–2012 Google Corporation. https://github.com/notofonts/noto-cjk
@@ -1857,6 +1886,7 @@ uniform sampler2D bark;
 uniform float stock;
 uniform float objectAlpha;
 uniform float typeInk;
+uniform float sawDepth;
 uniform vec4 castPlane;
 uniform vec3 sheetMotion;
 uniform vec3 process;
@@ -2072,6 +2102,11 @@ void main(){
     paint*=.88+fine*.28+fiber*.15-groove*.22+.18*cut;
     n=normalize(n+vec3(.060*(fiber-.5),.090*(fine-.5),.12*(stains-.5)));
   }
+  if(sawDepth>.001){
+    float depthLine=smoothstep(.49-.86*sawDepth-.015,.49-.86*sawDepth+.015,point.y);
+    float groove=(1.0-smoothstep(.012,.035,abs(point.x-1.0)))*depthLine;
+    paint*=1.0-groove*.82;
+  }
   float key=max(0.0,dot(n,light));
   float fill=max(0.0,dot(n,bounce));
   float grazing=pow(max(0.0,dot(n,normalize(view+light))),material>5.5?20.0:29.0);
@@ -2168,7 +2203,7 @@ function figurePipeline(gl,program,mesh,wood,stock=0) {
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(0,0,0,0);
   const uniforms={};
-  for(const name of ['eye','right','up','forward','zoom','centerShift','process','objectAlpha','placement','castPlane','typeInk','sheetMotion']) uniforms[name]=gl.getUniformLocation(program,name);
+  for(const name of ['eye','right','up','forward','zoom','centerShift','process','objectAlpha','placement','castPlane','typeInk','sheetMotion','sawDepth']) uniforms[name]=gl.getUniformLocation(program,name);
   const stencil=gl.getContextAttributes()?.stencil;
   const positions=new Int16Array(mesh.buffer,mesh.byteOffset,mesh.byteLength/2);
   const rangeFloor=new Map(),receiverTops=new Map();
@@ -2255,6 +2290,7 @@ function figurePipeline(gl,program,mesh,wood,stock=0) {
     gl.uniform4fv(uniforms.placement,placement);
     gl.uniform1f(uniforms.objectAlpha,alpha);
     gl.uniform1f(uniforms.typeInk,type?.ink??1);
+    gl.uniform1f(uniforms.sawDepth,type?.sawDepth??0);
     gl.uniform3fv(uniforms.sheetMotion,type?.sheet||[0,0,0]);
     gl.uniform3fv(uniforms.process,process);
     for(const name of ['eye','right','up','forward']) gl.uniform3fv(uniforms[name],view[name]);
@@ -2336,6 +2372,10 @@ async function putFigure(subject,board,fitWood=true,customMesh=null) {
           Math.abs(dot(view.up)*zoom[1]/depth)/.84);
       }
       view.zoom=zoom.map(value=>value/fit);
+    }else if(customMesh&&machining.alignToBlank){
+      view=figureView(false,pitch,yaw,{az:35,tilt:47,roll:-.1});
+      const zoom=Math.min(2.15,1.55*size.w/size.h);
+      view.zoom=[zoom*size.h/size.w,zoom];
     }else if(customMesh){
       view=figureView(false,pitch*.72,yaw*.82,{az:19,tilt:45,roll:-.17});
       const zoom=subject.matches('.writing-brush,.jade-cursor:not(.knife-cursor)')?2.18:2.66;
@@ -2343,7 +2383,7 @@ async function putFigure(subject,board,fitWood=true,customMesh=null) {
     }
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    const {separate,polish,cut}=machining;
+    const {separate=0,polish=0,cut=false}=machining;
     if(cut&&separate>.48&&blankCount){
       view=figureView(false,pitch,yaw,{az:35,tilt:47,roll:-.1});
       const blankZoom=Math.min(3.85,2.4*size.w/size.h);
@@ -2367,7 +2407,7 @@ async function putFigure(subject,board,fitWood=true,customMesh=null) {
       gl.disable(gl.BLEND);
       return;
     }
-    drawModel(view,0,mesh.length/18,[cut?1:0,separate,polish]);
+    drawModel(view,0,mesh.length/18,[cut?1:0,separate,polish],1,undefined,undefined,{sawDepth:machining.sawDepth});
     if(cut && capCount){
       drawModel(view,0,mesh.length/18,[2,separate,polish]);
       drawModel(view,capFirst,capCount,[1,0,polish]);
@@ -3013,6 +3053,23 @@ const prepTools=[
   {name:'锯子',kind:'saw',views:['俯视 · 沿线下锯','侧视 · 往复锯切','近景 · 木坯分离']},
   {name:'刨刀',kind:'plane',views:['俯视 · 顺木纹推刨','侧视 · 刨去高处','近景 · 检查平整度']}
 ];
+const prepHintSteps=[
+  ['点击木尺量尺寸',43.5,44.5],
+  ['点击锯子',87,28.5],
+  ['点击刨刀',86,87]
+];
+function setPrepHint(stage,step){
+  stage.dataset.prepStep=String(step);
+  const hint=$('.operation-hint',stage.closest('.prep-art'));
+  if(!hint)return;
+  const next=prepHintSteps[step];
+  hint.hidden=!next;
+  if(next){
+    const [line,x,y]=next;
+    hint.textContent=line;
+    hint.style.setProperty('--hint-x',x+'%');hint.style.setProperty('--hint-y',y+'%');
+  }
+}
 const prepWood=()=>'<div class="prep-wood" role="img" aria-label="封面木料"><img alt="" src="'+$('.poster-wood img').getAttribute('src')+'"></div>';
 function prepTool(kind){
   const outlines={
@@ -3042,12 +3099,13 @@ function fitToolWalls(root){
 }
 function setupBlank() {
   const {stage,tray}=views[3];
-  stage.innerHTML='<div class="prep-display">'+prepWood()+prepTools.map(({name,kind},i)=>'<button type="button" class="prep-object '+kind+'" data-prep="'+i+'" aria-label="'+name+'">'+prepTool(kind)+'<span class="prep-caption">'+name+'</span></button>').join('')+'</div>';
+  stage.innerHTML='<div class="prep-display">'+prepWood()+prepTools.map(({name,kind},i)=>'<button type="button" class="prep-object '+kind+'" data-prep="'+i+'" aria-label="'+name+'">'+prepTool(kind)+(kind==='plane'?'':'<span class="prep-tool-shadow" aria-hidden="true">'+prepTool(kind)+'</span>')+'<span class="prep-caption">'+name+'</span></button>').join('')+'</div>';
   stage.classList.add('prep-stage');
   const scene=$('#prep-film');
   if(!scene)return;
   scene.prepFinish?.(false);
   stage.dataset.stock='raw';
+  setPrepHint(stage,0);
   $('.prep-object.plane',stage).setAttribute('aria-disabled','true');
   stage.machining={separate:0,polish:0,cut:false};
   const resize=()=>fitToolWalls(stage);
@@ -3119,6 +3177,8 @@ function playPrep(scene,index,stage,source){
   scene.dataset.active='true';
   stage.dataset.work=kind;
   tool.classList.add('prep-in-use');
+  const blade=kind==='saw'?$('.saw-blade',tool):null;
+  const planeModel=kind==='plane'?$('.prep-plane-model',tool):null;
   let raf=0,begin=null,observer;
   const duration=kind==='ruler'?3400:5100;
   const lead=950, tail=1050, end=lead+duration+tail;
@@ -3126,6 +3186,42 @@ function playPrep(scene,index,stage,source){
     stage.machining=next;
     stage.dataset.stock=next.cut&&next.separate>=.94?(next.polish>=.99?'planed':'sawn'):'raw';
     figureRenderers.get(actor)?.paint(pitch,yaw,next);
+  }
+  // Front edge of the wood's cross section at the existing saw plane, in mesh coordinates.
+  const sawEdge=[[-.378,.302],[-.284,.364],[-.129,.383],[.218,.378],[.4,.279],[.449,.247],[.552,.089]];
+  function alignContact(progress,lens,stroke,lift){
+    const wood=figureRenderers.get(actor);
+    if(!wood||!blade&&!planeModel||!lens)return;
+    let point;
+    if(blade){
+      const y=.49-.86*smooth(progress/.79);
+      const upper=sawEdge.findIndex(([height])=>height>y);
+      const [y0,z0]=sawEdge[upper-1],[y1,z1]=sawEdge[upper];
+      point=[1,y,z0+(z1-z0)*(y-y0)/(y1-y0)];
+    }else point=[-.37+.77*progress,.035,.232];
+    const [x,y]=wood.project(point);
+    const woodX=actor.offsetLeft+x,woodY=actor.offsetTop+y;
+    let anchor,angle=0;
+    if(blade){
+      const tooth=.54+stroke*.32;
+      angle=-.25+stroke*.045;
+      const px=blade.offsetLeft+blade.offsetWidth*tooth-tool.clientWidth/2;
+      const py=blade.offsetTop+blade.offsetHeight*.985-tool.clientHeight/2;
+      anchor=[tool.clientWidth/2+px*Math.cos(angle)-py*Math.sin(angle),
+        tool.clientHeight/2+px*Math.sin(angle)+py*Math.cos(angle)];
+    }else{
+      const plane=figureRenderers.get(planeModel);
+      anchor=plane?.project([-.03,0,-.208])??[tool.clientWidth*.48,tool.clientHeight*.64];
+    }
+    tool.dataset.contact='';
+    effect.dataset.contact='';
+    const clearance=1-lift;
+    const dx=woodX-tool.offsetLeft-anchor[0],dy=woodY-tool.offsetTop-anchor[1]-clearance*tool.clientHeight*.22;
+    tool.style.setProperty('--contact-x',dx*lens+'px');
+    tool.style.setProperty('--contact-y',dy*lens+'px');
+    tool.style.setProperty('--contact-angle',angle*lens+'rad');
+    effect.style.setProperty('--chip-x',woodX+'px');
+    effect.style.setProperty('--chip-y',woodY+'px');
   }
   function paint(now){
     begin??=now;
@@ -3137,13 +3233,17 @@ function playPrep(scene,index,stage,source){
     stage.style.setProperty('--work-yaw',(-13+sweep*30)*lens+'deg');
     stage.style.setProperty('--work-pitch',(5+sweep*12)*lens+'deg');
     stage.style.setProperty('--advance',progress);
-    if(kind==='plane')figureRenderers.get($('.prep-plane-model',tool))?.paint(lens*10,-lens*12);
-    stage.style.setProperty('--stroke',Math.sin(progress*Math.PI*22)*lens);
-    stage.style.setProperty('--scraps',progress>.1&&progress<.90?lens:0);
-    const cut=before.cut||(kind==='saw'&&progress>.69);
-    const separate=kind==='saw'?Math.max(before.separate,smooth((progress-.69)/.28)):before.separate;
+    if(planeModel)figureRenderers.get(planeModel)?.paint(11*lens,-8*lens,{alignToBlank:lens>.3});
+    const stroke=Math.sin(progress*Math.PI*23);
+    stage.style.setProperty('--stroke',stroke*lens);
+    const engaged=blade?1-smooth((progress-.78)/.13):smooth(progress/.10);
+    stage.style.setProperty('--scraps',progress>.035&&progress<(blade ? .79 : .94)?lens*engaged:0);
+    const cut=before.cut||(kind==='saw'&&progress>.78);
+    const separate=kind==='saw'?Math.max(before.separate,smooth((progress-.78)/.21)):before.separate;
     const polish=kind==='plane'?Math.max(before.polish,smooth(progress/.94)):before.polish;
-    pose({cut,separate,polish},(12+sweep*27)*lens,(-17+sweep*38)*lens);
+    pose({cut,separate,polish,sawDepth:blade&&!before.cut?smooth(progress/.79):0},
+      (kind==='ruler'?12+sweep*27:11)*lens,(kind==='ruler'?-17+sweep*38:-8)*lens);
+    alignContact(progress,lens,stroke,engaged);
     if(elapsed>(reduce.matches?950:end))finish(true);
     else raf=requestAnimationFrame(paint);
   }
@@ -3152,12 +3252,14 @@ function playPrep(scene,index,stage,source){
     delete scene.dataset.active;
     delete stage.dataset.work;
     for(const key of ['--work-zoom','--work-pitch','--work-yaw','--advance','--stroke','--scraps'])stage.style.removeProperty(key);
-    tool.classList.remove('prep-in-use');effect.remove();
-    if(kind==='plane')figureRenderers.get($('.prep-plane-model',tool))?.paint(0,0);
+    tool.classList.remove('prep-in-use');delete tool.dataset.contact;effect.remove();
+    for(const key of ['--contact-x','--contact-y','--contact-angle'])tool.style.removeProperty(key);
+    if(planeModel)figureRenderers.get(planeModel)?.paint(0,0,{});
     delete scene.prepFinish;
     if(completed){
       pose(kind==='saw'?{...before,cut:true,separate:1}:kind==='plane'?{...before,polish:1}:before);
       $('[data-prep="2"]',stage).setAttribute('aria-disabled',String(!stage.machining.cut));
+      setPrepHint(stage,Math.max(Number(stage.dataset.prepStep),index+1));
       $('.prep-result',panel).textContent=['尺寸标记完成，木料保持完整','锯切完成，边料已分离','刨平完成，木料颜色和木纹保留'][index];
     }else pose(before);
     if(scene.contains(document.activeElement))trigger.focus({preventScroll:true});
@@ -4220,7 +4322,8 @@ function mountLayoutFrame(bed,slots,inking=false,peeling=null){
   layoutFrameStates.set(bed,state);
   function paint(time){
     raf=0;
-    if(!bed.isConnected||!visible||bed.classList.contains('frame-in-flight'))return;
+    const proofOnly=bed.classList.contains('proof-stays');
+    if(!bed.isConnected||!visible||bed.classList.contains('frame-in-flight')&&!proofOnly)return;
     const still=reduce.matches;
     if(!still&&then&&time-then<27){schedule();return;}
     const dt=then?Math.min(time-then,64):16;
@@ -4268,7 +4371,9 @@ function mountLayoutFrame(bed,slots,inking=false,peeling=null){
         shift:initial.shift.map(v=>mix(v,0))};
       renderState.paper.closeCamera=layoutFrameCamera(close,width,height);
     }
-    paintWood(camera,renderState);
+    if(proofOnly){
+      if(renderState.paper?.focus>.002)paintWood(camera,{...renderState,division:0,lock:0,sorts:[],frameAlpha:0});
+    }else paintWood(camera,renderState);
     if(!still)schedule();
   }
   const resize=new ResizeObserver(schedule);
@@ -4299,7 +4404,9 @@ function mountLayoutFrame(bed,slots,inking=false,peeling=null){
   }
   return peeling?{paint:schedule,dispose}:dispose;
 }
-function installLayoutFrameFlight(fromId,toId,{requiresLandedPaper=false}={}){
+function installLayoutFrameFlight(fromId,toId,{
+  requiresLandedPaper=false,returning=false
+}={}){
   const leaving=$(fromId),entering=$(toId);
   const canvas=document.createElement('canvas');
   canvas.className='layout-frame-flight wood-transfer';canvas.dataset.destination=toId.slice(1);
@@ -4310,8 +4417,9 @@ function installLayoutFrameFlight(fromId,toId,{requiresLandedPaper=false}={}){
   const clamp=t=>Math.max(0,Math.min(1,t));
   function conceal(frames){
     if(hidden.length===frames.length&&hidden.every((frame,i)=>frame===frames[i]))return;
-    hidden.forEach(frame=>frame.classList.remove('frame-in-flight'));
+    hidden.forEach(frame=>frame.classList.remove('frame-in-flight','proof-stays'));
     hidden=frames;
+    if(returning)hidden[0]?.classList.add('proof-stays');
     hidden.forEach(frame=>frame.classList.add('frame-in-flight'));
   }
   function clear(){canvas.hidden=true;conceal([]);}
@@ -4329,13 +4437,20 @@ function installLayoutFrameFlight(fromId,toId,{requiresLandedPaper=false}={}){
   for(const panel of [leaving,entering]){
     liveFrames.observe($('.stage',panel),{attributes:true,subtree:true,attributeFilter:['class']});
   }
-  canvas.addEventListener('webglcontextlost',()=>{paintWood=null;clear();});
+  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();paintWood=null;clear();});
+  canvas.addEventListener('webglcontextrestored',async ()=>{
+    try{
+      paintWood=layoutFrameRenderer(gl,await layoutFrameAssets());
+      schedule();
+    }catch{}
+  });
   function draw(){
     raf=0;
     const next=entering.getBoundingClientRect();
     const progress=clamp(1-next.top/Math.max(1,innerHeight));
     if(reduce.matches||progress<=.002||progress>=.998){clear();return;}
-    const from=$('.reassembly-frame.frame-live',leaving),to=$('.reassembly-frame.frame-live',entering);
+    const from=$('.reassembly-frame.frame-live',leaving);
+    const to=$(returning?'.return-finale-stage.return-frame-live':'.reassembly-frame.frame-live',entering);
     if(!paintWood){prepare();return;}
     if(!from||!to){clear();return;}
     const source=layoutFrameStates.get(from)?.(),target=layoutFrameStates.get(to)?.();
@@ -4379,6 +4494,9 @@ function installLayoutFrameFlight(fromId,toId,{requiresLandedPaper=false}={}){
         y:mix(source.paper.y,target.paper.y,t),z:mix(source.paper.z,target.paper.z,t)
       }:source.paper||(target.paper&&finishing>0?{...target.paper,motion:null,alpha:finishing}:null)
     };
+    if(returning&&state.paper){
+      state.paper=source.paper?.focus>.002?null:{...state.paper,alpha:1-smooth(clamp(t/.64))};
+    }
     const dpr=Math.min(devicePixelRatio||1,1.55,1600/innerWidth,1150/innerHeight);
     const w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
@@ -4891,8 +5009,11 @@ function setupReturn(){
   }
   function pose(){
     return {az:-37+5*Math.sin(tick/3700),tilt:36+3*Math.sin(tick/4900),
-      roll:.18+.045*Math.sin(tick/4200),distance:9.7,zoom:3.57,shift:[0,0]};
+      roll:.18+.045*Math.sin(tick/4200),distance:9.7,zoom:3.57*.63,shift:[-.506,-.368]};
   }
+  layoutFrameStates.set(stage,()=>renderFrame&&!active&&!complete?{
+    pose:pose(),division:1,lock:1,sorts:words.map(char=>({char,ink:1})),paper:null
+  }:null);
   function screen(camera,p,w,h){
     const d=p.map((v,i)=>v-camera.eye[i]);
     const dot=axis=>axis.reduce((sum,v,i)=>sum+v*d[i],0);
@@ -4914,6 +5035,7 @@ function setupReturn(){
   function paint(time){
     frame=0;
     if(!visible||disposed||complete)return;
+    if(stage.classList.contains('frame-in-flight')&&!active){schedule();return;}
     const dt=previous?Math.min(time-previous,65):16;
     if(renderFrame&&previous&&dt<30&&!reduce.matches){schedule();return;}
     previous=time;
@@ -4926,8 +5048,6 @@ function setupReturn(){
       if(nextDrawer!==group){showDrawer(groups[group].row);nextDrawer=group;}
     }
     const framePose=pose(),camera=layoutFrameCamera(framePose,w,h);
-    camera.zoom=camera.zoom.map(v=>v*.63);
-    camera.centerShift=[-.506,-.368];
     if(renderFrame){
       const dpr=Math.min(devicePixelRatio||1,1.4,1400/w,1050/h);
       const width=Math.round(w*dpr),height=Math.round(h*dpr);
@@ -5014,6 +5134,7 @@ function setupReturn(){
   const resize=new ResizeObserver(schedule);resize.observe(stage);
   reduce.addEventListener('change',schedule);
   stage.disposeReturn=()=>{
+    layoutFrameStates.delete(stage);
     disposed=true;cancelAnimationFrame(frame);observer.disconnect();resize.disconnect();cabinetView?.();
     reduce.removeEventListener('change',schedule);
     gl?.getExtension('WEBGL_lose_context')?.loseContext();
@@ -5149,7 +5270,7 @@ dressPeel();
 dressReturn();
 for(const [panel,line,x,y] of [
   ['p02','点击拆开',50.6,82.1],['steps','点击或滑动',52.5,92],
-  ['p03','点击木尺量尺寸',43.5,44.5],['p04','点击毛笔',25.5,50],
+  ['p03',...prepHintSteps[0]],['p04','点击毛笔',25.5,50],
   ['p05','点击刻刀',88,86.8],['p07','按文稿顺序拖动木活字',30,70.6],
   ['p08','点击墨刷',84.6,67]
 ]){
@@ -5531,6 +5652,7 @@ installCabinetTransfer();
 installDrawerWoodFlight();
 installLayoutFrameFlight('#p07','#p08');
 installLayoutFrameFlight('#p08','#p09',{requiresLandedPaper:true});
+installLayoutFrameFlight('#p09','#p10',{returning:true});
 function installRollingReturns(){
   const anchors=$$('.steps-return');
   const flight=document.createElement('a');
