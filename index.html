@@ -962,9 +962,13 @@ html.palm-brush-held,html.palm-brush-held *{cursor:none!important}
 .peel-paper-fallback{position:absolute;inset:2.5%;background:#e7ddcb;transform-origin:right top;transform:rotateY(calc(110deg * var(--paper-lift,0)))}
 .peeling-frame.frame-live .peel-paper-fallback{display:none}
 .peel-corner{position:absolute;z-index:4;left:51.4%;top:32%;translate:-50% -50%;width:clamp(34px,4cqw,56px);height:clamp(34px,4cqw,56px);border:0;background:transparent;padding:0;cursor:grab;touch-action:none;pointer-events:auto}
-.peel-corner i{display:block;position:absolute;left:36%;top:36%;width:29%;height:29%;border-bottom:1.5px solid #705943;border-left:1.5px solid #705943;border-radius:1px;filter:drop-shadow(0 1px 1px #fff);opacity:.75}
+.peel-corner{
+  --corner-mark:#705943bf;
+  background:linear-gradient(var(--corner-mark),var(--corner-mark)) 42% 50%/1.5px 28% no-repeat,
+    linear-gradient(var(--corner-mark),var(--corner-mark)) 50% 64%/28% 1.5px no-repeat
+}
 .peel-dragging .peel-corner{cursor:grabbing}
-.peel-corner:hover i,.peel-corner:focus-visible i{opacity:1;border-color:#32251b}
+.peel-corner:hover,.peel-corner:focus-visible{--corner-mark:#32251b}
 .peel-back{position:absolute;left:7%;top:39%;padding:.6em 1em;border:1px solid #624e3e;border-radius:2em;background:#fffdf8;color:#352a23;pointer-events:auto;z-index:5}
 .peeling-panel .steps-return{left:auto;right:3.4%;bottom:4.55%;font-family:'Peel Reference Latin',Arial,sans-serif;font-weight:400;font-size:5.67cqw;line-height:1.04;rotate:-8deg;color:#b2b2b2}
 .peeling-art:has(.peeling-stage.print-revealed) :is(h2,.water-word){opacity:.17;transition:opacity .85s}
@@ -4517,7 +4521,7 @@ function setupPeel(){
   stage.innerHTML='<div class="reassembly-frame peeling-frame divided locked" role="group" aria-label="覆着宣纸的字框"><canvas aria-hidden="true"></canvas>'+
     words.map(char=>'<span class="reassembly-slot inked" data-char="'+char+'"></span>').join('')+
     '<i class="reassembly-wedge" aria-hidden="true"></i><i class="peel-paper-fallback" aria-hidden="true"></i></div>'+
-    '<button class="peel-corner" type="button" aria-label="向右上方拖动左下纸角" title="向右上方拖动左下纸角"><i aria-hidden="true"></i></button>'+
+    '<button class="peel-corner" type="button" aria-label="向右上方拖动左下纸角" title="向右上方拖动左下纸角"></button>'+
     '<button type="button" class="peel-back" hidden>返回版面</button>';
   const bed=$('.peeling-frame',stage),handle=$('.peel-corner',stage),back=$('.peel-back',stage);
   const slots=$$('.reassembly-slot',bed);
