@@ -1127,6 +1127,11 @@ footer.bottom{pointer-events:none}footer.bottom>*{pointer-events:auto}
 .carving-stage .carve-cue:not(.guiding){text-shadow:0 0 .18em white,0 0 .4em white}
 .carving-stage .chisel,.chisel .geometry-canvas{transition-property:none!important}
 
+#sound-toggle{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;white-space:nowrap;border:1px solid #b8b6b1;border-radius:999px;background:#fffffff4;color:#211d19;padding:6px 11px;min-height:36px;font:inherit;font-size:13px;cursor:pointer}
+#sound-toggle:hover,#sound-toggle:focus-visible{color:#fff;background:#191814}
+#sound-toggle[aria-pressed=true] .silent,#sound-toggle[aria-pressed=false] .waves{display:none}
+@media(max-width:940px){#sound-toggle{min-height:31px;padding:5px 8px}.quick-nav{overflow-x:auto;scrollbar-width:none}.menu{flex:none}}
+@media(min-width:741px) and (max-width:940px),(max-width:540px){#sound-toggle span{display:none}}
 </style>
 <!-- Embedded font attributions
 Noto Sans CJK. Copyright 2010–2012 Google Corporation. https://github.com/notofonts/noto-cjk
@@ -1327,6 +1332,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <header class="top">
 <a class="brand" href="#p01">字的循环——一枚木活字的旅程</a>
 <div class="top-actions">
+<button type="button" id="sound-toggle" aria-pressed="false" aria-label="开启音效"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="silent" d="m16 10 5 5m0-5-5 5"/></svg><span>开启音效</span></button>
 <nav class="quick-nav" aria-label="工序快捷跳转">
 <a href="#p01">开场</a><a href="#p02">雕版</a><a href="#steps">工序</a><a href="#p03">制坯</a><a href="#p07">排版</a><a href="#p09">印刷</a>
 </nav>
@@ -1376,6 +1382,172 @@ let peek = false;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 let pageRipple=null;
 let rippleMap=null;
+// All sounds are rendered locally. Short samples share a cache and use the audio clock.
+const foley=(()=>{
+  const button=$('#sound-toggle');
+  const Engine=window.AudioContext||window.webkitAudioContext;
+  let ctx,bus,limiter,muted=false,unlocked=false;
+  const cache=new Map(),last=new Map(),sources=new Set();
+  try{muted=localStorage.getItem('timber-muted')==='yes';}catch{}
+  const ready=()=>ctx&&!muted&&!document.hidden&&(ctx.state==='running'||unlocked);
+  function label(){
+    const on=!!ctx&&!muted&&ctx.state==='running';
+    button.setAttribute('aria-pressed',String(on));
+    button.setAttribute('aria-label',on?'关闭音效':'开启音效');
+    button.title=on?'关闭音效':current===1?'开启音效，重播落字':'开启音效';
+    button.querySelector('span').textContent=on?'音效开':'开启音效';
+  }
+  function flush(){
+    last.clear();
+    if(!ctx)return;
+    const time=ctx.currentTime;
+    if(bus){
+      bus.gain.setTargetAtTime(0,time,.009);
+      const previous=bus;setTimeout(()=>previous.disconnect(),100);
+      for(const node of sources)node.stop(time+.05);
+      sources.clear();
+    }
+    bus=ctx.createGain();bus.gain.value=.53;bus.connect(limiter);
+  }
+  function init(gesture){
+    if(!Engine||muted)return;
+    try{
+      if(!ctx){
+        ctx=new Engine({latencyHint:'interactive'});
+        limiter=ctx.createDynamicsCompressor();
+        limiter.threshold.value=-12;limiter.knee.value=9;limiter.ratio.value=6;
+        limiter.attack.value=.003;limiter.release.value=.14;limiter.connect(ctx.destination);
+        flush();
+        ctx.onstatechange=()=>{unlocked=ctx.state==='running';label();};
+      }
+      if(gesture&&ctx.state!=='running'){
+        unlocked=true;
+        ctx.resume().then(label,()=>{unlocked=false;label();});
+      }
+    }catch{button.hidden=true;}
+    label();
+  }
+  if(!Engine)button.hidden=true;
+  init(false);label();
+  for(const event of ['pointerdown','pointerup','keydown','click']){
+    document.addEventListener(event,e=>{
+      if(e.isTrusted&&!button.contains(e.target)&&ctx?.state!=='running')init(true);
+    },true);
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();});
+  window.addEventListener('pagehide',flush);
+  button.onclick=()=>{
+    muted=!!ctx&&!muted&&ctx.state==='running';
+    try{localStorage.setItem('timber-muted',muted?'yes':'no');}catch{}
+    if(muted){flush();label();return;}
+    init(true);
+    if(current===1&&!reduce.matches&&!coverDive){
+      finishOpening();document.body.classList.add('opening-pending');playOpening();
+    }else tap(1.12,.58);
+  };
+  // Duration, low and high cutoffs, grain modulation rate, attack, decay.
+  const friction={
+    saw:[.23,390,5000,89,.018,.052], plane:[.55,165,2750,32,.045,.15],
+    rule:[.29,520,3050,22,.014,.09], brush:[.145,750,5100,19,.022,.05],
+    score:[.139,1130,6500,77,.005,.055], vcut:[.133,610,4100,47,.009,.059],
+    gouge:[.196,260,3200,33,.009,.082], scrape:[.21,490,4700,53,.024,.066],
+    slide:[.48,95,1360,17,.046,.11], palm:[.225,270,3750,24,.025,.096],
+    tissue:[.182,980,7950,32,.017,.085], paper:[.55,500,6840,13,.043,.21],
+    air:[.39,110,1040,5,.15,.21]
+  };
+  function sample(name){
+    if(cache.has(name))return cache.get(name);
+    const hz=32000,pi=Math.PI,noise=()=>Math.random()*2-1;
+    const spec=friction[name];
+    const sound=ctx.createBuffer(1,Math.ceil(hz*(spec?spec[0]:.36)),hz);
+    const a=sound.getChannelData(0);
+    if(!spec){
+      // Damped, inharmonic wood modes, a short contact click and two early reflections.
+      const base=name==='oak'?146:name==='bamboo'?638:name==='steel'?900:327;
+      const modes=name==='steel'?[1,1.63,2.94,4.31]:[1,1.48,2.81,4.67,7.07,10.31];
+      for(const [m,f] of modes.entries()){
+        const rad=2*pi*f*base/hz, decay=Math.exp(-(19+m*8)/(hz*(name==='steel'?1.45:1)));
+        let y0=0,y1=Math.sin(rad)*[.49,.24,.36,.19,.145,.09][m];
+        const k=2*Math.cos(rad)*decay;
+        for(let j=0;j<a.length;j++){
+          a[j]+=y1;const next=k*y1-decay*decay*y0;y0=y1;y1=next;
+        }
+      }
+      let tapNoise=0;
+      for(let j=0;j<a.length;j++){
+        tapNoise=.59*tapNoise+.41*noise();
+        a[j]=(a[j]+.87*tapNoise*Math.exp(-j/230))*Math.min(1,j/9);
+        if(j>641)a[j]+=.11*a[j-642];
+        if(j>1114)a[j]+=.062*a[j-1115];
+      }
+    }else{
+      const [length,lo,hi,rate,attack,release]=spec;
+      const high=1-Math.exp(-2*pi*hi/hz),low=1-Math.exp(-2*pi*lo/hz);
+      let fast=0,slow=0,phase=0,grain=0,crinkle=0,body=0,before=0;
+      const paper=name==='tissue'||name==='paper',blade=name==='saw';
+      for(let j=0;j<a.length;j++){
+        const t=j/hz;
+        fast+=high*(noise()-fast);slow+=low*(fast-slow);
+        grain=grain*.997+.003*noise();
+        phase+=rate/hz*(1+.19*Math.sin(6*t/length)+grain*2);
+        if(paper&&Math.random()<.003)crinkle=Math.random()*1.85;
+        crinkle*=.985;
+        const teeth=Math.exp(-5*(phase%1));
+        const envelope=Math.sin(pi*.5*Math.min(1,t/attack,(length-t)/release));
+        const force=(.54+grain*2+teeth*(blade?1.32:.39)+crinkle)*envelope;
+        const input=(fast-slow)*force;
+        const response=1.928*body-.94*before+input;
+        before=body;body=response;
+        a[j]=input+response*(blade?.026:paper?.002:.011);
+      }
+    }
+    let peak=.001;for(const v of a)peak=Math.max(peak,Math.abs(v));
+    for(let i=0;i<a.length;i++)a[i]*=.86/peak;
+    cache.set(name,sound);return sound;
+  }
+  function sound(name,volume,rate=1,pan=0,delay=0){
+    if(!ready()||sources.size>=112)return;
+    const src=ctx.createBufferSource(),gain=ctx.createGain();
+    src.buffer=sample(name);
+    src.playbackRate.value=rate*(.967+.066*Math.random());
+    gain.gain.value=volume;
+    src.connect(gain);
+    if(ctx.createStereoPanner){
+      const position=ctx.createStereoPanner();position.pan.value=Math.max(-1,Math.min(1,pan));
+      gain.connect(position);position.connect(bus);
+    }else gain.connect(bus);
+    sources.add(src);src.onended=()=>sources.delete(src);
+    src.start(ctx.currentTime+delay);
+  }
+  function tap(rate=1,volume=.54,pan=0,delay=0){
+    sound('wood',volume,rate,pan,delay);
+    sound('oak',volume*.53,rate*.94,pan,delay+.002);
+  }
+  function rub(name,volume,interval,rate=1,pan=0){
+    if(!ready())return;
+    const now=performance.now();
+    if(now-(last.get(name)??-Infinity)<interval)return;
+    last.set(name,now);sound(name,volume,rate,pan);
+  }
+  function drawer(open){
+    sound('slide',.37,open?1:1.2,.26);
+    sound('oak',.55,open?1.12:.85,.26,open?.38:.32);
+    tap(1.14,.24,.28,open?.407:.34);
+  }
+  function scatter(n){
+    sound('oak',.64,.84);
+    for(let i=0;i<n;i++)tap(.84+Math.random()*.77,.22+Math.random()*.21,Math.random()*1.3-.65,.048+i*.058+Math.random()*.046);
+  }
+  function page(to){
+    flush();label();
+    if(to===1)return;
+    if(to==='steps'){
+      for(let i=0;i<6;i++)tap(.88+.085*i,.36-i*.027,-.48+.19*i,i*.082);
+    }else sound('air',.19,to===2?.85:1.12);
+  }
+  return {tap,sound,rub,drawer,scatter,page};
+})();
+
 
 function rippleField() {
   if(rippleMap)return rippleMap;
@@ -1536,6 +1708,7 @@ function cancelCoverDive() {
 }
 function startCoverDive(event) {
   if(coverDive)return;
+  foley.page(1);foley.sound('oak',.66,.86);foley.sound('air',.32,.65);
   finishOpening();
   const key=event.detail===0;
   function focusPlate(){
@@ -1638,7 +1811,8 @@ function go(page, instant = false) {
   if (page!==1) finishOpening();
   $('#' + id(page)).scrollIntoView({behavior: instant || reduce.matches ? 'instant' : 'smooth'});
   history.replaceState(null,'','#' + id(page));
-  if(instant&&!reduce.matches&&page!==current){
+  const entering=instant&&!reduce.matches&&page!==current;
+  if(entering){
     const button=$('.steps-return,.return-restart',$('#'+id(page)));
     if(button){
       button.dropMotion?.cancel();
@@ -1653,6 +1827,9 @@ function go(page, instant = false) {
     }
   }
   if (instant || reduce.matches) updateProgress(page);
+  if(entering&&$('#'+id(page)+' .steps-return, #'+id(page)+' .return-restart')){
+    foley.tap(.84,.38,0,.646);foley.tap(1.13,.2,0,.91);
+  }
   scheduleRead();
 }
 function moveAfter(page, ms) {
@@ -1720,7 +1897,9 @@ nextChapter.addEventListener('click',event=>{
   else go(next,true);
 });
 function updateProgress(page) {
+  const changed=current!==page;
   current = page;
+  if(changed)foley.page(page);
   const sequence=chapterOrder.indexOf(page)+1;
   const previous=relativeChapter(page,-1),next=relativeChapter(page,1);
   $('.counter').innerHTML = fmt(sequence)+' <span>/ '+chapterOrder.length+'</span>';
@@ -2813,6 +2992,7 @@ function createPlate() {
     flyout.append(tile);tiles.push(tile);
     tile.onclick=()=>{
       const opened=tile.getAttribute('aria-pressed')==='true';
+      foley.tap(opened?.95:1.32,.46);
       for (const piece of tiles) piece.setAttribute('aria-pressed',String(!opened && piece===tile));
     };
   });
@@ -2832,8 +3012,10 @@ function createPlate() {
     tiles.forEach(tile=>{tile.tabIndex=-1;tile.setAttribute('aria-pressed','false');});
     section.turnLast=0;
     if(focus) question.focus({preventScroll:true});
+    if(focus)foley.tap(.74,.75);
   }
   function openPlate(e){
+    foley.scatter(15);
     measurePlate(art,flyout,model);
     explain(false);
     section.classList.add('plate-open');
@@ -3222,6 +3404,7 @@ function dropCoverLetters(letters){
       halfHeight:font*.42, start:first+i*stagger,landed:false,frames:[]};
   });
   const touched=new Set();
+  const landings=[];
   for(let k=0;k<=Math.ceil(duration/step);k++){
     const time=k*step;
     for(const body of slots){
@@ -3234,6 +3417,10 @@ function dropCoverLetters(letters){
       body.spin+=(-42*body.angle-body.spin*8.8)*step;
       body.angle+=body.spin*step;
       if(body.y>=body.ty){
+        if(!body.landed||body.vy>h*.32){
+          const level=body.landed?.18:.73;
+          landings.push([time,Math.min(1.65,.83+26/body.halfWidth),level,body.tx/w*1.45-.725]);
+        }
         body.y=body.ty;
         if(body.vy>48){
           body.spin+=Math.sign(body.vx||1)*Math.min(86,body.vy*.08);
@@ -3252,6 +3439,7 @@ function dropCoverLetters(letters){
         const reachX=a.halfWidth+b.halfWidth,reachY=a.halfHeight+b.halfHeight;
         if(Math.abs(dx)>=reachX||Math.abs(dy)>=reachY||a.vy<=b.vy+h*.06)continue;
         touched.add(key);
+        landings.push([time,1.35,.22,a.tx/w*1.4-.7]);
         const sign=Math.sign(dx||i%2-.5);
         const impulse=Math.min(h*.32,(a.vy-b.vy)*.35);
         a.vx+=sign*impulse*.58;b.vx-=sign*impulse*.44;
@@ -3275,7 +3463,13 @@ function dropCoverLetters(letters){
   for(const body of slots){
     body.frames.push({offset:1,opacity:1,translate:'-50% -50%',rotate:'0deg',filter:'drop-shadow(1px 2px 1px #24170e28)'});
   }
-  return slots.map(body=>body.letter.animate(body.frames,{id:'cover-wood-impact',duration:duration*1000,fill:'both'}));
+  const drops=slots.map(body=>body.letter.animate(body.frames,{id:'cover-wood-impact',duration:duration*1000,fill:'both'}));
+  drops[0].ready.then(()=>{
+    if(current!==1||coverDrops!==drops)return;
+    const elapsed=drops[0].currentTime/1000;
+    for(const [at,pitch,volume,pan] of landings)if(at>=elapsed)foley.tap(pitch,volume,pan,at-elapsed);
+  },()=>{});
+  return drops;
 }
 function playOpening() {
   if(reduce.matches){finishOpening();return;}
@@ -3440,6 +3634,22 @@ function playPrep(scene,index,stage,source){
   let raf=0,begin=null,observer;
   const duration=kind==='ruler'?3400:5100;
   const lead=950, tail=1050, end=lead+duration+tail;
+  let pass=-1,severed=false;
+  foley.tap([1.34,.8,.93][index],.61);
+  if(index>0)foley.sound('steel',.13,index===1?.72:.96,.3);
+  function toolAudio(t){
+    if(current!==3||t<=0)return;
+    if(kind==='saw'&&t>=.78&&!severed){
+      severed=true;
+      foley.scatter(3);foley.tap(.72,.7,.31,.24);return;
+    }
+    const cycle=kind==='saw'?Math.floor(t*23+.5):Math.floor(t*(kind==='plane'?9:4));
+    if(cycle===pass)return;
+    pass=cycle;
+    if(kind==='saw'&&t<.78)foley.sound('saw',pass%2?.32:.46,pass%2?1.15:.98,.38);
+    if(kind==='plane'&&t<.94)foley.sound('plane',.46,1+.15*t,.22+.25*t);
+    if(kind==='ruler'&&pass<4)foley.sound('rule',.27,1.2-pass*.09,.13+.1*pass);
+  }
   function pose(next,pitch=0,yaw=0){
     stage.stockPose=[pitch,yaw];
     stage.machining=next;
@@ -3499,6 +3709,7 @@ function playPrep(scene,index,stage,source){
     begin??=now;
     const elapsed=now-begin;
     const progress=reduce.matches?1:clamp((elapsed-lead)/duration);
+    toolAudio(reduce.matches?Math.min(.999,elapsed/920):progress);
     const lens=reduce.matches?0:smooth(elapsed/lead)*smooth((end-elapsed)/tail);
     const sweep=Math.sin(progress*Math.PI*1.15);
     stage.style.setProperty('--work-zoom',lens);
@@ -3537,6 +3748,7 @@ function playPrep(scene,index,stage,source){
       pose(kind==='saw'?{...before,cut:true,separate:1}:kind==='plane'?{...before,polish:1}:before);
       $('[data-prep="2"]',stage).setAttribute('aria-disabled',String(!stage.machining.cut));
       setPrepHint(stage,Math.max(Number(stage.dataset.prepStep),index+1));
+      if(current===3)foley.tap(kind==='ruler'?1.28:.87,.39,.25);
       $('.prep-result',panel).textContent=['尺寸标记完成，木料保持完整','锯切完成，边料已分离','刨平完成，木料颜色和木纹保留'][index];
     }else{
       pose(before);
@@ -3630,6 +3842,7 @@ function prepareHandwriting(button,onComplete,key="writing"){
     return {track,guide,ink,length:track.getTotalLength(),progress:0};
   });
   function finishStroke(){
+    if(key==='writing')foley.rub('brush',.26,75,.89,-.19);
     const sample=samples[current++];
     sample.ink.setAttribute('visibility','visible');
     sample.track.setAttribute('stroke-dasharray','102 0');
@@ -3645,12 +3858,14 @@ function prepareHandwriting(button,onComplete,key="writing"){
     const sample=samples[current];
     let nearest=sample.progress, distance=8.5;
     const limit=Math.min(1,sample.progress+.24);
+    const was=nearest;
     for(let t=sample.progress;t<=limit+.001;t+=.02){
       const q=sample.track.getPointAtLength(sample.length*t);
       const gap=Math.hypot(p.x-q.x,p.y-q.y);
       if(gap<distance){distance=gap;nearest=t;}
     }
     sample.progress=nearest;
+    if(nearest>was)foley.rub('brush',.29,85,1.06-nearest*.22,-.2);
     if(nearest>.02)sample.ink.setAttribute('visibility','visible');
     sample.track.setAttribute('stroke-dasharray',Math.round(nearest*100)+' 101');
     if(nearest>=.96)finishStroke();
@@ -3757,6 +3972,7 @@ function setupWriting(){
   pen.onclick=event=>{
     if(step)return;
     step=1;pen.disabled=true;blank.disabled=false;
+    foley.tap(1.5,.33,-.38);
     stage.classList.add('writing-ready');
     document.body.classList.add('holding-writing-brush');
     figureRenderers.get(model)?.paint(0,0);
@@ -3856,6 +4072,7 @@ function setupCarve(){
   }
   function select(i,e){
     if(active||i!==step||!figureRenderers.has(block)||!figureRenderers.has(tools[i]))return;
+    foley.tap(.95+i*.09,.41);foley.sound('steel',.17,1.17-i*.11,.3,.026);
     active=true;hits=0;prev=null;route=carvingRoutes[i].map(([u,v],index)=>{
       const border=carvingRoutes[0];
       let k=index;
@@ -3906,6 +4123,7 @@ function setupCarve(){
   function update(){
     const pc=Math.floor(25*(step+hits/route.length));bar.value=pc;percentage.textContent=pc+'%';
     const point=contact;
+    if(current===5)foley.rub(['score','vcut','gouge','scrape'][step],[.29,.33,.46,.37][step],90,.94+.11*Math.sin(hits),.28);
     if(point&&!reduce.matches){
       const chip=document.createElement('i');chip.className='carve-dust';
       chip.style.left=button.offsetLeft+point.x+'px';chip.style.top=button.offsetTop+point.y+'px';
@@ -3918,6 +4136,7 @@ function setupCarve(){
       setTimeout(()=>chip.remove(),800);
     }
     if(hits<route.length)return;
+    if(current===5)foley.tap(1.35-step*.15,.4,.31,.06);
     if(step===2){
       // Trim isolated ridges beside the strokes, leaving the raised letter untouched.
       for(let k=0;k<field.length;k++){
@@ -4318,6 +4537,7 @@ function mountCabinetScene(stage,cabinet,rows,{
 
 function inspectCabinetSort(stage,button,radical,pinyin,ink=0){
   if($('.cabinet-lens:not([hidden])'))return;
+  foley.tap(1.26,.52,.22);
   const layer=document.createElement('div');
   layer.className='cabinet-lens';
   layer.setAttribute('role','dialog');
@@ -4403,6 +4623,7 @@ function setupCabinet(){
   let open=-1;
   stage.openCabinetDrawer=show;
   function show(i,match=''){
+    if(i!==open&&(current===5||current===6))foley.drawer(i>=0);
     open=i;stage.cabinetScene?.show(i,match);
     rows.forEach((row,n)=>{
       const visible=n===i;
@@ -4967,6 +5188,7 @@ function setupLayout() {
   stage.disposeLayoutFrame=mountLayoutFrame(bed,slots);
   let next=0,selected=null;
   function select(tile) {
+    if(tile)foley.tap(1.48,.32,-.24);
     selected=tile;
     tiles.forEach(t=>t.setAttribute('aria-pressed',String(t===tile)));
   }
@@ -4983,6 +5205,7 @@ function setupLayout() {
       msg(7,'把“'+words[next]+'”放入第 '+(next+1)+' 格。');return;
     }
     target.dataset.char=tile.dataset.char;
+    foley.tap(1.03+next%3*.086,.64,-.32);
     target.setAttribute('aria-label','已放入 '+tile.dataset.char);
     target.disabled=true;
     tile.disabled=true;select(null);next++;
@@ -5012,6 +5235,10 @@ function setupLayout() {
   function finishTool(button,name,line){
     if(button.disabled)return;
     button.disabled=true;button.setAttribute('aria-pressed','true');bed.classList.add(name);
+    if(name==='divided'){
+      foley.sound('rule',.27,1.06,-.37);
+      foley.sound('bamboo',.44,1.1,-.4,.16);foley.sound('bamboo',.4,.91,-.27,.28);
+    }else{foley.tap(.91,.56,-.34);foley.tap(.74,.72,-.26,.18);}
     msg(7,line);advanceIfReady();
   }
   bamboo.onclick=()=>finishTool(bamboo,'divided','竹片已插入，版框分为三行。');
@@ -5166,6 +5393,7 @@ function setupInk(){
   function mark(slot){
     if(!active||!slots.includes(slot)||slot.classList.contains('inked'))return;
     slot.classList.add('inked');
+    foley.rub('palm',.42,76,1.06-count*.017);
     slot.disabled=true;
     slot.setAttribute('aria-label',slot.dataset.char+' 已上墨');
     count++;
@@ -5175,12 +5403,14 @@ function setupInk(){
     stage.classList.remove('inking-active');
     toolButton.disabled=true;toolButton.setAttribute('aria-pressed','false');
     bed.classList.add('has-ink-paper');
+    foley.sound('paper',.41,.83,0,.14);foley.sound('palm',.17,.84,0,.61);
     $('.ink-paper-fallback',bed).hidden=false;
     msg(8,'墨已刷匀。空白宣纸落在字框上，向下滚动继续。');
   }
   toolButton.onclick=event=>{
     if(active)return;
     active=true;stage.classList.add('inking-active');
+    foley.sound('palm',.24,1.13,.49);
     toolButton.setAttribute('aria-pressed','true');
     slots.forEach(slot=>slot.disabled=false);
     cancelAnimationFrame(raf);raf=0;
@@ -5303,6 +5533,7 @@ function setupPeel(){
   function reveal(){
     if(stage.classList.contains('print-revealed'))return;
     stage.classList.add('print-revealed');handle.hidden=true;
+    foley.sound('paper',.46,.73,.26);
     easeTo(1,0,Math.max(140,(1-pull)*460),()=>{
       easeTo(1,1,1050,()=>{
         back.hidden=false;
@@ -5312,6 +5543,7 @@ function setupPeel(){
   }
   back.onclick=()=>{
     back.hidden=true;
+    foley.sound('paper',.32,.93,.22);
     easeTo(0,0,720,()=>{
       stage.classList.remove('print-revealed');handle.hidden=false;handle.focus({preventScroll:true});
       msg(9,'向右上方拖动左下纸角，慢慢揭起宣纸。');
@@ -5329,7 +5561,9 @@ function setupPeel(){
     if(e.pointerId!==drag?.id)return;
     const dx=Math.max(0,e.clientX-drag.x),dy=Math.max(0,drag.y-e.clientY);
     const box=bed.getBoundingClientRect(),extent=Math.min(box.width,box.height)*.42;
-    pull=clamp((dx+dy)/extent);
+    const amount=clamp((dx+dy)/extent);
+    if(amount!==pull)foley.rub('tissue',.35,76,.85+amount*.35,.13+amount*.43);
+    pull=amount;
     const stageBox=stage.getBoundingClientRect();
     handle.style.left=(drag.l+dx-stageBox.left)/stageBox.width*100+'%';
     handle.style.top=(drag.t-dy-stageBox.top)/stageBox.height*100+'%';
@@ -5404,6 +5638,7 @@ function setupReturn(){
     sortInk:button=>Number(stored.has(button)),
     sortGlyph:button=>deposits.get(button.dataset.char)||button.dataset.char});
   function showDrawer(index){
+    if(index!==open&&current===10)foley.drawer(index>=0);
     open=index;
     stage.classList.toggle('return-drawer-open',index>=0);
     cabinet.classList.toggle('drawer-inspection',index>=0);
@@ -5434,6 +5669,7 @@ function setupReturn(){
   function store(tile){
     if(tile.stored)return;
     tile.stored=true;stored.add(tile.button);
+    if(current===10&&!reduce.matches)foley.tap(.9+.09*(tile.index%5),.5,.36);
     delete tile.button.dataset.inTransit;
     if(tile.ghost)tile.ghost.hidden=true;
     cabinetStage.cabinetScene?.refresh();
@@ -5543,6 +5779,7 @@ function setupReturn(){
   frameHit.onclick=()=>{
     if(active||complete)return;
     frameHit.hidden=true;caption.hidden=true;
+    foley.scatter(7);
     if(reduce.matches){finish();return;}
     active=true;stage.classList.add('return-active');
     fallback.hidden=true;
@@ -5594,6 +5831,7 @@ function reset() {
   art.resetFlight?.();art.resetFigures?.();
   go(1,true);
   hero.classList.remove('turn');platePoster.reset();initChapters();workshop.reset();movingBlackLetters.reset();
+  if(!reduce.matches){finishOpening();document.body.classList.add('opening-pending');playOpening();}
   figureRenderers.get(hero)?.paint(0,0);
 }
 function installWorkshop() {
@@ -6107,6 +6345,7 @@ function installRollingReturns(){
   });
   document.body.append(flight);
   let frame=0,masked=[];
+  const lastRoll=new WeakMap();
   const clamp=t=>Math.min(1,Math.max(0,t));
   const mix=(a,b,t)=>a+(b-a)*t;
   const smooth=t=>t*t*(3-2*t);
@@ -6149,6 +6388,9 @@ function installRollingReturns(){
     // Work in viewport coordinates so the endpoints remain attached to their pages.
     const roll=360*smooth(clamp((t-.08)/.88));
     const impact=.66;
+    const old=lastRoll.get(next)??0;
+    lastRoll.set(next,t);
+    if(old<impact&&t>=impact&&t<.99)foley.tap(.82,.38,destination.x/innerWidth-.5,.01);
     const bounce=t<impact?0:Math.abs(Math.sin((t-impact)*Math.PI*2/(1-impact)))*(1-t)/(1-impact);
     const bend=viewport*.11*bounce;
     const x=mix(start.x,destination.x,e);
