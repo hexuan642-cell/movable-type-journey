@@ -1864,6 +1864,7 @@ reduce.addEventListener?.('change',()=>{
 
 function go(page, instant = false) {
   if (!chapterOrder.includes(page)) return;
+  if(current===5&&page>5&&$('#p05 [data-practice]'))return;
   if (pageRipple && !pageRipple.changing) stopPageRipple();
   if (coverDive && !coverDive.changing) cancelCoverDive();
   if (page!==1) finishOpening();
@@ -1973,6 +1974,10 @@ function travelFraction(raw){
 let ticking = false;
 function readScroll() {
   ticking = false;
+  if(current===5&&$('#p05 [data-practice]')&&$('#p05').getBoundingClientRect().top < -innerHeight*.15){
+    $('#p05').scrollIntoView({behavior:'instant'});
+    return;
+  }
   blendOpeningScenes();
   const point = innerHeight*.48;
   const panel = $$('.panel').find(panel => {
@@ -4097,7 +4102,7 @@ function dressCarving(){
 }
 function setupCarve(){
   const {stage,status}=views[5];
-  stage.releaseCarveCursor?.();
+  stage.releaseCarveCursor?.();delete stage.dataset.practice;
   stage.classList.remove('carving-active','carving-done','knife-held');
   stage.innerHTML='<button class="carve-block writing-block" type="button" aria-label="反字木坯"><span class="prep-blank-model relief-model" aria-hidden="true"></span><svg class="writing-imprint" aria-hidden="true"></svg><canvas class="carve-targets" aria-hidden="true"></canvas></button><div class="carve-cue" aria-live="polite"></div><div class="carve-progress" hidden><progress aria-label="雕刻进度" max="100" value="0"></progress><span>0%</span></div>';
   stage.append(status);status.classList.add('writing-status');
@@ -4114,7 +4119,7 @@ function setupCarve(){
     [1394,661,1750,769,91,60,5]
   ];
   const directions=['沿笔画外缘划一圈，刻出边界。','沿细笔画和转角轻推，修出细槽。','在笔画周围推挖，剔除多余木料。','顺着木面推铲，铲平槽底，修齐字边。'];
-  const field=new Uint8Array(256*256);
+  let field=new Uint8Array(256*256),practice=null,paused=null;
   let contact=null,step=0,active=false,drag=null,prev=null,auto=false,route=[],hits=0,dirty=false,last=0,frame,visible=false,loaded=false,clock=0;
   const tools=layout.map(([x,y,u,v,,,layer],i)=>{
     const a=Math.atan2(v-y,u-x)*180/Math.PI;
@@ -4173,9 +4178,19 @@ function setupCarve(){
     });
     stage.classList.add('carving-active','knife-held');stage.style.setProperty('--ink-retained','0');
     meter.hidden=false;cue.classList.add('guiding');
-    cue.textContent=names[i]+' · '+directions[i];cue.append(document.createElement('br'),'按住鼠标，沿亮点拖动。');
+    cue.textContent=names[i]+' · '+directions[i];const hint=document.createElement('span');
+    hint.textContent='按住鼠标，沿亮点拖动。';
+    cue.append(document.createElement('br'),hint);
     const demo=document.createElement('button');demo.type='button';demo.textContent='演示这一步';
-    demo.onclick=()=>{auto=!auto;if(!auto)foley.lift();demo.textContent=auto?'暂停演示':'继续演示';clock=performance.now();drag=null;prev=null;};
+    demo.onclick=()=>{
+      if(auto){endPreview(true);return;}
+      practice={field,route,hits};
+      const preview=paused||{field:field.slice(),route:route.map(q=>({...q})),hits};
+      ({field,route,hits}=preview);paused=null;
+      auto=true;stage.dataset.practice='required';
+      demo.textContent='暂停演示';hint.textContent='演示中，结束后请自行完成这一步。';
+      clock=performance.now();drag=prev=null;paint();
+    };
     cue.append(demo);
     const t=tools[i];t.classList.add('in-hand');t.setAttribute('aria-disabled','true');
     figureRenderers.get(t).paint(0,-12,{noShadow:true});
@@ -4183,8 +4198,19 @@ function setupCarve(){
     const rect=stage.getBoundingClientRect();
     move(e.detail?e.clientX-rect.left:button.offsetLeft+route[0].x,e.detail?e.clientY-rect.top:button.offsetTop+route[0].y);
   }
+  function endPreview(pause){
+    paused=pause?{field,route,hits}:null;
+    ({field,route,hits}=practice);practice=null;auto=false;
+    contact=drag=prev=null;foley.lift();
+    $('button',cue).textContent=pause?'继续演示':'重新演示';
+    $('span',cue).textContent=(pause?'演示已暂停':'演示结束')+'，请按住鼠标沿亮点自行雕刻。';
+    tools[step].style.visibility='hidden';
+    paint();
+    button.focus({preventScroll:true});
+  }
   function score(q){
     if(q.done)return;
+    if(!auto&&paused){paused=null;$('button',cue).textContent='演示这一步';}
     contact=q;q.done=true;hits++;dirty=true;
     const x=128+256*q.u,y=128+256*q.v,r=[10,22,47,47][step];
     // Work in the direction of the cutting edge. Keep the deepest pass at overlaps.
@@ -4211,7 +4237,7 @@ function setupCarve(){
       }
   }
   function update(){
-    const pc=Math.floor(25*(step+hits/route.length));bar.value=pc;percentage.textContent=pc+'%';
+    if(!auto){const pc=Math.floor(25*(step+hits/route.length));bar.value=pc;percentage.textContent=pc+'%';}
     const point=contact;
     if(current===5)foley.trace(['score','vcut','gouge','scrape'][step],
         [.37,.44,.49,.48][step],[.15,.29,.16,.17][step],[1,.98,1,.80][step],.28);
@@ -4227,6 +4253,8 @@ function setupCarve(){
       setTimeout(()=>chip.remove(),800);
     }
     if(hits<route.length)return;
+    if(auto){endPreview(false);return;}
+    delete stage.dataset.practice;
     if(step===2){
       // Trim isolated ridges beside the strokes, leaving the raised letter untouched.
       for(let k=0;k<field.length;k++){
@@ -4265,7 +4293,12 @@ function setupCarve(){
     e.preventDefault();drag=e.pointerId;prev=null;button.setPointerCapture(drag);pointer(e);
   };
   button.onlostpointercapture=()=>{drag=prev=null;};
-  button.onkeydown=e=>{if(active&&['Enter',' '].includes(e.key)){e.preventDefault();$('button',cue).click();}};
+  button.onkeydown=e=>{
+    if(!active||auto||!['Enter',' '].includes(e.key))return;
+    e.preventDefault();
+    const q=route.find(q=>!q.done);
+    if(q){move(button.offsetLeft+q.x,button.offsetTop+q.y);score(q);update();}
+  };
   function tick(time){
     if(!button.isConnected||!visible)return;
     frame=requestAnimationFrame(tick);
@@ -4518,7 +4551,7 @@ function mountCabinetScene(stage,cabinet,rows,{
     };
     let moving=false;
     rows.forEach((_,i)=>{
-      const wanted=i===open?1.56:i===hover?.14:finale&&open<0&&i===0?.23:0;
+      const wanted=i===open?1.56:i===hover&&!(finale?i===0:i===8)?.14:0;
       const delta=wanted-depth[i];
       if(Math.abs(delta)>.001){
         moving=moving||!reduce.matches;depth[i]+=reduce.matches?delta:delta*(1-Math.exp(-dt/(wanted>depth[i]?155:130)));
@@ -4741,13 +4774,16 @@ function cabinetMarkup(data,labels){
 }
 function setupCabinet(){
   const {stage,status}=views[6],data=cabinetIndex;
-  stage.innerHTML=cabinetMarkup(data,true)+'<form class="search cabinet-search"><input maxlength="2" aria-label="输入一个汉字" placeholder="输入汉字，如「印」"><button type="submit">找字</button></form>';
+  stage.innerHTML=cabinetMarkup(data,true)+'<form class="search cabinet-search"><input maxlength="2" aria-label="输入一个汉字" placeholder="输入汉字，如「木」"><button type="submit">找字</button></form>';
   stage.append(status);
   status.classList.add('cabinet-status');
   const cabinet=$('.type-cabinet',stage), rows=$$('.cabinet-layer',stage);
   let open=-1;
+  let receiving=false;
   stage.openCabinetDrawer=(i,match)=>show(i,match,true);
+  stage.finishDeposit=()=>{if(receiving)show(-1);};
   function show(i,match='',transfer=false){
+    receiving=transfer&&match==='印';
     if(!transfer&&i!==open&&current===6)foley.drawer(i>=0);
     open=i;stage.cabinetScene?.show(i,match);
     rows.forEach((row,n)=>{
@@ -4884,6 +4920,7 @@ function installCabinetTransfer(){
     const entering=travelFraction(1-destination.getBoundingClientRect().top/Math.max(1,innerHeight));
     if(!block||!stage||reduce.matches||entering<=0||entering>=1){
       clear();carrier.hidden=true;
+      if(openedStage)openedStage.finishDeposit?.();
       if(entering<=0)openedStage=null;
       return;
     }
