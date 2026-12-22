@@ -1167,6 +1167,16 @@ footer.bottom{pointer-events:none}footer.bottom>*{pointer-events:auto}
   .poster-letter{will-change:auto}
   #sound-toggle[aria-pressed=true]:hover{color:#211d18;background:#fffffff4}
 }
+/* Wait for the actual meshes. Do not flash the legacy CSS stand-ins. */
+.solid-scenes :is(.cabinet-stage,.return-cabinet):not(.cabinet-live) .type-cabinet,
+.solid-scenes .reassembly-frame:not(.frame-live),
+.solid-scenes .reassembly-sort b,
+.solid-scenes .brush-fallback,
+.solid-scenes .return-finale-stage:not(.return-frame-live) :is(.return-frame-hit,.return-frame-caption),
+.solid-scenes .peeling-stage:not(:has(.frame-live)) .peel-corner{visibility:hidden;pointer-events:none}
+.solid-scenes :is(.reassembly-frame,.cabinet-scene,.return-film,.type-cabinet,.reassembly-frame canvas){transition:none!important}
+.solid-scenes .reassembly-sort:not(:has(img[src])){pointer-events:none}
+.solid-scenes .return-cabinet,.solid-scenes .cabinet-stage{transform-style:flat}
 </style>
 <!-- Embedded font attributions
 Noto Sans CJK. Copyright 2010–2012 Google Corporation. https://github.com/notofonts/noto-cjk
@@ -2613,6 +2623,30 @@ function figureView(board,pitch,yaw,step=null,fitWood=true) {
   }
   return {eye,forward,zoom,centerShift,right:horizontal,up:upright,floorAxis:vertical[2]?2:1};
 }
+/* fflate 0.8.2 — gzip fallback for older WebKit
+MIT License
+
+Copyright (c) 2023 Arjun Barrett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.*/
+var meshGzip=(()=>{var k=Object.defineProperty;var yr=Object.getOwnPropertyDescriptor;var wr=Object.getOwnPropertyNames;var mr=Object.prototype.hasOwnProperty;var xr=(r,n)=>{for(var t in n)k(r,t,{get:n[t],enumerable:!0})},zr=(r,n,t,a)=>{if(n&&typeof n=="object"||typeof n=="function")for(let e of wr(n))!mr.call(r,e)&&e!==t&&k(r,e,{get:()=>n[e],enumerable:!(a=yr(n,e))||a.enumerable});return r};var Ar=r=>zr(k({},"__esModule",{value:!0}),r);var Pr={};xr(Pr,{gunzipSync:()=>ur});var f=Uint8Array,S=Uint16Array,Mr=Int32Array,er=new f([0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0,0,0,0]),ir=new f([0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13,0,0]),Sr=new f([16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15]),ar=function(r,n){for(var t=new S(31),a=0;a<31;++a)t[a]=n+=1<<r[a-1];for(var e=new Mr(t[30]),a=1;a<30;++a)for(var c=t[a];c<t[a+1];++c)e[c]=c-t[a]<<5|a;return{b:t,r:e}},or=ar(er,2),sr=or.b,Ur=or.r;sr[28]=258,Ur[258]=28;var fr=ar(ir,0),Fr=fr.b,Hr=fr.r,j=new S(32768);for(o=0;o<32768;++o)g=(o&43690)>>1|(o&21845)<<1,g=(g&52428)>>2|(g&13107)<<2,g=(g&61680)>>4|(g&3855)<<4,j[o]=((g&65280)>>8|(g&255)<<8)>>1;var g,o,I=(function(r,n,t){for(var a=r.length,e=0,c=new S(n);e<a;++e)r[e]&&++c[r[e]-1];var y=new S(n);for(e=1;e<n;++e)y[e]=y[e-1]+c[e-1]<<1;var p;if(t){p=new S(1<<n);var z=15-n;for(e=0;e<a;++e)if(r[e])for(var U=e<<4|r[e],w=n-r[e],i=y[r[e]-1]++<<w,s=i|(1<<w)-1;i<=s;++i)p[j[i]>>z]=U}else for(p=new S(a),e=0;e<a;++e)r[e]&&(p[e]=j[y[r[e]-1]++]>>15-r[e]);return p}),Z=new f(288);for(o=0;o<144;++o)Z[o]=8;var o;for(o=144;o<256;++o)Z[o]=9;var o;for(o=256;o<280;++o)Z[o]=7;var o;for(o=280;o<288;++o)Z[o]=8;var o,hr=new f(32);for(o=0;o<32;++o)hr[o]=5;var o;var Dr=I(Z,9,1);var Tr=I(hr,5,1),W=function(r){for(var n=r[0],t=1;t<r.length;++t)r[t]>n&&(n=r[t]);return n},u=function(r,n,t){var a=n/8|0;return(r[a]|r[a+1]<<8)>>(n&7)&t},Y=function(r,n){var t=n/8|0;return(r[t]|r[t+1]<<8|r[t+2]<<16)>>(n&7)},Cr=function(r){return(r+7)/8|0},Ir=function(r,n,t){return(n==null||n<0)&&(n=0),(t==null||t>r.length)&&(t=r.length),new f(r.subarray(n,t))};var Zr=["unexpected EOF","invalid block type","invalid length/literal","invalid distance","stream finished","no stream handler",,"no callback","invalid UTF-8 data","extra field too long","date not in range 1980-2099","filename too long","stream finishing","invalid zip data"],l=function(r,n,t){var a=new Error(n||Zr[r]);if(a.code=r,Error.captureStackTrace&&Error.captureStackTrace(a,l),!t)throw a;return a},Br=function(r,n,t,a){var e=r.length,c=a?a.length:0;if(!e||n.f&&!n.l)return t||new f(0);var y=!t,p=y||n.i!=2,z=n.i;y&&(t=new f(e*3));var U=function(rr){var nr=t.length;if(rr>nr){var tr=new f(Math.max(nr*2,rr));tr.set(t),t=tr}},w=n.f||0,i=n.p||0,s=n.b||0,x=n.l,B=n.d,F=n.m,D=n.n,G=e*8;do{if(!x){w=u(r,i,1);var O=u(r,i+1,3);if(i+=3,O)if(O==1)x=Dr,B=Tr,F=9,D=5;else if(O==2){var P=u(r,i,31)+257,J=u(r,i+10,15)+4,K=P+u(r,i+5,31)+1;i+=14;for(var T=new f(K),$=new f(19),h=0;h<J;++h)$[Sr[h]]=u(r,i+h*3,7);i+=J*3;for(var Q=W($),lr=(1<<Q)-1,vr=I($,Q,1),h=0;h<K;){var V=vr[u(r,i,lr)];i+=V&15;var v=V>>4;if(v<16)T[h++]=v;else{var A=0,E=0;for(v==16?(E=3+u(r,i,3),i+=2,A=T[h-1]):v==17?(E=3+u(r,i,7),i+=3):v==18&&(E=11+u(r,i,127),i+=7);E--;)T[h++]=A}}var X=T.subarray(0,P),m=T.subarray(P);F=W(X),D=W(m),x=I(X,F,1),B=I(m,D,1)}else l(1);else{var v=Cr(i)+4,q=r[v-4]|r[v-3]<<8,L=v+q;if(L>e){z&&l(0);break}p&&U(s+q),t.set(r.subarray(v,L),s),n.b=s+=q,n.p=i=L*8,n.f=w;continue}if(i>G){z&&l(0);break}}p&&U(s+131072);for(var cr=(1<<F)-1,pr=(1<<D)-1,H=i;;H=i){var A=x[Y(r,i)&cr],M=A>>4;if(i+=A&15,i>G){z&&l(0);break}if(A||l(2),M<256)t[s++]=M;else if(M==256){H=i,x=null;break}else{var d=M-254;if(M>264){var h=M-257,C=er[h];d=u(r,i,(1<<C)-1)+sr[h],i+=C}var N=B[Y(r,i)&pr],R=N>>4;N||l(3),i+=N&15;var m=Fr[R];if(R>3){var C=ir[R];m+=Y(r,i)&(1<<C)-1,i+=C}if(i>G){z&&l(0);break}p&&U(s+131072);var b=s+d;if(s<m){var _=c-m,gr=Math.min(m,b);for(_+s<0&&l(3);s<gr;++s)t[s]=a[_+s]}for(;s<b;++s)t[s]=t[s-m]}}n.l=x,n.p=H,n.b=s,n.f=w,x&&(w=1,n.m=F,n.d=B,n.n=D)}while(!w);return s!=t.length&&y?Ir(t,0,s):t.subarray(0,s)};var Er=new f(0);var Gr=function(r){(r[0]!=31||r[1]!=139||r[2]!=8)&&l(6,"invalid gzip data");var n=r[3],t=10;n&4&&(t+=(r[10]|r[11]<<8)+2);for(var a=(n>>3&1)+(n>>4&1);a>0;a-=!r[t++]);return t+(n&2)},Or=function(r){var n=r.length;return(r[n-4]|r[n-3]<<8|r[n-2]<<16|r[n-1]<<24)>>>0};function ur(r,n){var t=Gr(r);return t+8>r.length&&l(6,"invalid gzip data"),Br(r.subarray(t,-8),{i:2},n&&n.out||new f(Or(r)),n&&n.dictionary)}var qr=typeof TextDecoder<"u"&&new TextDecoder,Lr=0;try{qr.decode(Er,{stream:!0}),Lr=1}catch{}return Ar(Pr);})();
+
 const decodedMeshes=new Map();
 function figureGeometry(encoded){
   if(!decodedMeshes.has(encoded))decodedMeshes.set(encoded,decodeMesh(encoded));
@@ -2620,6 +2654,7 @@ function figureGeometry(encoded){
 }
 async function decodeMesh(encoded) {
   const binary=Uint8Array.fromBase64?Uint8Array.fromBase64(encoded):Uint8Array.from(atob(encoded),byte=>byte.charCodeAt(0));
+  if(typeof DecompressionStream!=='function')return meshGzip.gunzipSync(binary);
   const unpacked=new Response(new Blob([binary]).stream().pipeThrough(new DecompressionStream('gzip')));
   return new Uint8Array(await unpacked.arrayBuffer());
 }
@@ -2800,7 +2835,7 @@ const workshopBuffer=document.createElement('canvas');
 const workshopModels=new Map();
 workshopBuffer.addEventListener('webglcontextlost',e=>{e.preventDefault();workshopModels.clear();});
 async function putFigure(subject,board,fitWood=true,customMesh=null) {
-  if(typeof WebGLRenderingContext!=='function' || typeof DecompressionStream!=='function') return;
+  if(typeof WebGLRenderingContext!=='function') return;
   const canvas=document.createElement('canvas');
   const persistent=subject.matches('.poster-wood,.plate-model');
   const target=persistent?canvas:workshopBuffer;
@@ -3226,7 +3261,7 @@ function createSteps() {
 }
 
 async function putStepFigures(art,links) {
-  if(typeof WebGLRenderingContext!=='function' || typeof DecompressionStream!=='function') return;
+  if(typeof WebGLRenderingContext!=='function') return;
   const surface=document.createElement('canvas');
   const gl=surface.getContext('webgl',{alpha:true,antialias:true,depth:true,stencil:true});
   if(!gl)return;
@@ -4475,7 +4510,7 @@ const cabinetAssets=(()=>{
         return new Uint8Array(out.buffer);
       }
       return {mesh,indices,offsets,groups,expand};
-    });
+    }).catch(error=>{pending=null;throw error;});
     return pending;
   }
   function renderer(canvas,asset,only){
@@ -4500,8 +4535,11 @@ const cabinetAssets=(()=>{
     if(!preview||Array.from(cells).some(cell=>!previewChars.has(cell.dataset.char))){
       preview?.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext();
       preview=document.createElement('canvas');preview.width=preview.height=192;
+      preview.addEventListener('webglcontextlost',event=>{
+        if(event.target===preview){preview=null;paint=null;}
+      });
       // A preview only needs the currently requested glyphs. Avoid a second full cabinet GPU upload.
-      const needed=new Set([...words,...Array.from(cells,cell=>cell.dataset.char),...(!handheld?cabinetIndex.flatMap(([,row])=>row.map(([ch])=>ch)):[])]);
+      const needed=new Set([...words,...Array.from(cells,cell=>cell.dataset.char),]);
       const groups=new Map();
       let size=0;
       for(const ch of needed){
@@ -4512,8 +4550,9 @@ const cabinetAssets=(()=>{
       for(const [ch,[first]] of groups)bytes.set(asset.expand(...asset.groups.get(ch)),first*18);
       previewChars=needed;paint=renderer(preview,{groups,bytes});
     }
-    if(!paint)return;
+    if(!paint)throw Error("活字预览未就绪");
     for(const cell of cells){
+      if(!paint)throw Error("活字预览中断");
       if(!cell.isConnected)continue;
       const char=cell.dataset.char;
       if(!asset.groups.has(char))continue;
@@ -4531,7 +4570,56 @@ const cabinetAssets=(()=>{
   return {load,renderer,previews};
 })();
 
+// Only one GPU copy of each mesh, including after a restart. Each surface
+// retains its last complete projection during context recovery and page turns.
+const pressSurface=document.createElement('canvas');
+let pressGL,pressFrame,pressBoards,pressSorts;
+const restoreViews=new Set();
+function pressContext(){
+  pressGL??=pressSurface.getContext('webgl',{alpha:true,antialias:true,depth:true,stencil:true});
+  if(!pressGL)document.documentElement.classList.remove('solid-scenes');
+  return pressGL;
+}
+pressSurface.addEventListener('webglcontextlost',event=>{
+  event.preventDefault();
+  pressFrame=pressBoards=pressSorts=null;
+});
+pressSurface.addEventListener('webglcontextrestored',()=>{
+  for(const restore of restoreViews)restore();
+});
+function beginPress(canvas){
+  const {width:w,height:h}=canvas;
+  if(pressSurface.width<w)pressSurface.width=Math.ceil(w/64)*64;
+  if(pressSurface.height<h)pressSurface.height=Math.ceil(h/64)*64;
+  pressGL.viewport(0,0,w,h);
+  pressGL.enable(pressGL.SCISSOR_TEST);
+  pressGL.scissor(0,0,w,h);
+  pressGL.clear(pressGL.COLOR_BUFFER_BIT|pressGL.DEPTH_BUFFER_BIT|pressGL.STENCIL_BUFFER_BIT);
+}
+function finishPress(canvas){
+  if(pressGL.isContextLost())return;
+  const {width:w,height:h}=canvas;
+  const ctx=canvas.getContext('2d');
+  ctx.globalCompositeOperation='copy';
+  ctx.drawImage(pressSurface,0,pressSurface.height-h,w,h,0,0,w,h);
+}
 let sharedCabinetBoards;
+function cabinetBoards(){
+  return sharedCabinetBoards??=figureGeometry(cabinetFrameGeometry).catch(error=>{sharedCabinetBoards=null;throw error;});
+}
+function warmPress(){
+  Promise.all([cabinetBoards(),layoutFrameAssets()]).catch(()=>{});
+}
+if(window.WebGLRenderingContext){
+  document.documentElement.classList.add('solid-scenes');
+  requestAnimationFrame(()=>{
+    const near=new IntersectionObserver(entries=>{
+      if(!entries.some(e=>e.isIntersecting))return;
+      near.disconnect();warmPress();
+    },{rootMargin:'100% 0px'});
+    for(const id of ['p05','p06','p07','p08','p09','p10'])near.observe(document.getElementById(id));
+  });
+}
 function mountCabinetScene(stage,cabinet,rows,{
   finale=false,available=()=>true,sortInk=()=>0,sortGlyph=button=>button.dataset.char
 }={}){
@@ -4654,7 +4742,7 @@ function mountCabinetScene(stage,cabinet,rows,{
       centerShift:[(w*(1+camera.centerShift[0])-2*canvas.offsetLeft)/cw-1,
         1+(h*(camera.centerShift[1]-1)+2*canvas.offsetTop)/ch]
     }:camera;
-    gl.viewport(0,0,rasterW,rasterH);
+    beginPress(canvas);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const floor=-1.558;
     drawBoards(renderCamera,0,cabinetFrameMeta.case,undefined,.64,undefined,floor,{pass:'shadow'});
@@ -4702,37 +4790,41 @@ function mountCabinetScene(stage,cabinet,rows,{
         labels[j].style.top=label[1]+'px';
       });
     });
+    finishPress(canvas);
     if(moving||(!reduce.matches&&open<0&&hover<0))schedule();
   }
   const visible=new IntersectionObserver(([entry])=>{
     if(!entry.isIntersecting){alive=false;return;}
     if(drawBoards){alive=true;previous=performance.now();schedule();return;}
-    load().catch(()=>{});
+    retryLoad();
   });
-  let loading=false;
+  function retryLoad(){
+    if(disposed)return;
+    load().catch(()=>{loading=false;setTimeout(retryLoad,2600);});
+  }
+  let loading=false,restoreView;
   async function load(){
     if(loading)return;
     loading=true;
-    const [bytes,sorts]=await Promise.all([sharedCabinetBoards??=figureGeometry(cabinetFrameGeometry),cabinetAssets.load()]);
+    const [bytes,sorts]=await Promise.all([cabinetBoards(),cabinetAssets.load()]);
     if(disposed||!cabinet.isConnected)return;
-    gl=canvas.getContext('webgl',{alpha:true,antialias:true,depth:true,stencil:true,preserveDrawingBuffer:finale});
+    gl=pressContext();
     program=gl&&makeFigureProgram(gl);
     if(!program)return;
     function bind(){
       const sortProgram=makeFigureProgram(gl);
       if(!program||!sortProgram)return false;
-      drawBoards=figurePipeline(gl,program,bytes,null,1);
-      drawSorts=figurePipeline(gl,sortProgram,sorts.mesh,null,1,sorts);
+      drawBoards=pressBoards??=figurePipeline(gl,program,bytes,null,1);
+      drawSorts=pressSorts??=figurePipeline(gl,sortProgram,sorts.mesh,null,1,sorts);
       sortRanges=sorts.groups;
 
       return true;
     }
-    canvas.addEventListener('webglcontextlost',event=>{if(!disposed)event.preventDefault();});
-    canvas.addEventListener('webglcontextrestored',()=>{
-      if(disposed)return;
+    restoreView=()=>{
       program=makeFigureProgram(gl);
       if(bind()){previous=0;schedule();}
-    });
+    };
+    restoreViews.add(restoreView);
     if(!bind())return;
     geom.forEach(({sorts},i)=>sorts.forEach((button,col)=>{
       const copies=Array.from({length:4},(_,row)=>{
@@ -4772,7 +4864,7 @@ function mountCabinetScene(stage,cabinet,rows,{
     visible.disconnect();resize.disconnect();
     reduce.removeEventListener?.('change',media);
     stage.classList.remove('cabinet-live');
-    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    restoreViews.delete(restoreView);
   };
 }
 
@@ -4883,7 +4975,7 @@ function setupCabinet(){
     cabinet.classList.toggle('drawer-inspection',i>=0);
     if(i<0){msg(6,'');return;}
     msg(6,match?'在'+data[i][0]+'抽屉找到了「'+match+'」。':'已打开'+data[i][0]+'抽屉。');
-    if(!stage.classList.contains('cabinet-live'))cabinetAssets.previews($$('.cabinet-sort',rows[i])).catch(()=>{});
+    if(!document.documentElement.classList.contains('solid-scenes')&&!stage.classList.contains('cabinet-live'))cabinetAssets.previews($$('.cabinet-sort',rows[i])).catch(()=>{});
   }
   rows.forEach((row,i)=>{
     $('.cabinet-pull',row).onclick=()=>show(open===i?-1:i);
@@ -4913,6 +5005,7 @@ function installDrawerWoodFlight(){
   document.body.append(canvas);
   let gl,draw,group,queued=0,loading=false,hiddenSource=null,hiddenDestination=null;
   let previousProgress=-1,openedForPass=false,openedAt=0;
+  restoreViews.add(()=>{loading=false;draw=null;clear();schedule();});
   const openingThreshold=.047,flightStart=.17;
   const woodDrawer=cabinetIndex.findIndex(([,cells])=>cells.some(([glyph])=>glyph==='木'));
   const mix=(a,b,t)=>a+(b-a)*t;
@@ -4930,7 +5023,7 @@ function installDrawerWoodFlight(){
   }
   async function prepare(){
     loading=true;
-    gl=canvas.getContext('webgl',{alpha:true,antialias:!handheld,depth:true,stencil:true});
+    gl=pressContext();
     const program=gl&&makeFigureProgram(gl);
     if(!program)return;
     const asset=await cabinetAssets.load();
@@ -4955,7 +5048,7 @@ function installDrawerWoodFlight(){
     }
     const source=$('.drawer-pulled .cabinet-sort[data-char="木"]',cabinet);
     if(!source||!destination||reduce.matches||raw<openingThreshold||raw>=.996){clear();return;}
-    if(!draw){if(!loading)prepare().catch(()=>{});return;}
+    if(!draw){if(!loading)prepare().catch(()=>{loading=false;});return;}
     if(raw<=flightStart){clear();return;}
     // Give a freshly opened drawer time to expose the sort before lifting it.
     if(openedAt&&performance.now()-openedAt<175){schedule();return;}
@@ -4978,9 +5071,11 @@ function installDrawerWoodFlight(){
     const camera=figureView(false,pitch*t+arch*14,yaw*t+360*t,{az:mix(58,35,t),tilt:mix(50,tilt,t),roll:mix(0,-.08,t)});
     canvas.hidden=false;
     conceal(source,destination);
+    beginPress(canvas);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.viewport(Math.round(x*d-size/2),Math.round(h-y*d-size/2),size,size);
     draw(camera,...group,undefined,1,undefined,undefined,{ink:0,receiver:true});
+    finishPress(canvas);
   }
   function schedule(){if(!queued)queued=requestAnimationFrame(paint);}
   addEventListener('scroll',schedule,{passive:true});
@@ -5116,7 +5211,7 @@ function layoutFrameAssets(){
         bytes.set(sorts.expand(first,count),offset*18);
       }
       return {frame,sorts:{bytes,groups},paper,print};
-    });
+    }).catch(error=>{sharedLayoutFrameAssets=null;throw error;});
   }
   return sharedLayoutFrameAssets;
 }
@@ -5183,6 +5278,7 @@ function mountLayoutFrame(bed,slots,inking=false,peeling=null){
   const canvas=$('canvas',bed);
   let visible=false,paintWood,gl,sizeKey='',tick=0,then=0,loading=false;
   let division=inking?1:0,lock=inking?1:0,raf=0,paper=peeling?1:-1,paperStartedAt=null;
+  let restoreView;
   const wet=slots.map(()=>0);
   const dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
   const schedule=()=>{if(visible&&paintWood&&!raf)raf=requestAnimationFrame(paint);};
@@ -5217,8 +5313,9 @@ function mountLayoutFrame(bed,slots,inking=false,peeling=null){
     const size=width+'x'+height+'x'+dpr;
     if(size!==sizeKey){
       sizeKey=size;canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
-      gl.viewport(0,0,canvas.width,canvas.height);
     }
+    if(gl.isContextLost())return;
+    beginPress(canvas);
     const approach=(n,wanted)=>still?wanted:n+(wanted-n)*(1-Math.exp(-dt/135));
     division=approach(division,Number(bed.classList.contains('divided')));
     lock=approach(lock,Number(bed.classList.contains('locked')));
@@ -5256,6 +5353,7 @@ function mountLayoutFrame(bed,slots,inking=false,peeling=null){
     if(proofOnly){
       if(renderState.paper?.focus>.002)paintWood(camera,{...renderState,division:0,lock:0,sorts:[],frameAlpha:0});
     }else paintWood(camera,renderState);
+    finishPress(canvas);
     const holding=inking&&!peeling&&bed.closest('.inking-active');
     const drying=holding&&slots.some((slot,i)=>slot.classList.contains('inked')&&wet[i]<.998);
     if(!still&&(!holding||drying))schedule();
@@ -5268,33 +5366,32 @@ function mountLayoutFrame(bed,slots,inking=false,peeling=null){
     if(!visible)return;
     if(loading){schedule();return;}
     loading=true;
-    gl=canvas.getContext('webgl',{alpha:true,antialias:!handheld||!peeling,depth:true,stencil:true});
+    gl=pressContext();
     if(!gl)return;
     try{
       const asset=await layoutFrameAssets();
       if(!bed.isConnected)return;
       if(!bed.isConnected||!layoutFrameStates.has(bed))return;
-      canvas.addEventListener('webglcontextlost',e=>{
-        if(!layoutFrameStates.has(bed))return;
-        e.preventDefault();paintWood=null;bed.classList.remove('frame-live');
-      });
-      canvas.addEventListener('webglcontextrestored',()=>{
-        if(!layoutFrameStates.has(bed))return;
-        paintWood=layoutFrameRenderer(gl,asset);sizeKey='';
+      restoreView=()=>{
+        paintWood=pressFrame??=layoutFrameRenderer(gl,asset);sizeKey='';
         if(paintWood){bed.classList.add('frame-live');schedule();}
-      });
-      paintWood=layoutFrameRenderer(gl,asset);
+      };
+      restoreViews.add(restoreView);
+      paintWood=pressFrame??=layoutFrameRenderer(gl,asset);
       if(!paintWood)return;
       bed.classList.add('frame-live');
       schedule();
-    }catch{}
+    }catch{
+      loading=false;
+      setTimeout(()=>{if(layoutFrameStates.has(bed)){observer.unobserve(bed);observer.observe(bed);}},2600);
+    }
   });
   observer.observe(bed);
   function dispose(){
     layoutFrameStates.delete(bed);
     cancelAnimationFrame(raf);observer.disconnect();resize.disconnect();changes.disconnect();
     reduce.removeEventListener('change',schedule);
-    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    restoreViews.delete(restoreView);
   }
   return peeling?{paint:schedule,dispose}:dispose;
 }
@@ -5302,8 +5399,7 @@ const travellingFrame=document.createElement('canvas');
 travellingFrame.className='layout-frame-flight wood-transfer';
 travellingFrame.hidden=true;travellingFrame.setAttribute('aria-hidden','true');
 document.body.append(travellingFrame);
-let travellingRenderer=null;
-travellingFrame.addEventListener('webglcontextlost',()=>{travellingRenderer=null;});
+
 function installLayoutFrameFlight(fromId,toId,{
   requiresLandedPaper=false,returning=false
 }={}){
@@ -5324,10 +5420,10 @@ function installLayoutFrameFlight(fromId,toId,{
   function prepare(){
     if(ready||reduce.matches)return;
     ready=layoutFrameAssets().then(asset=>{
-      gl=canvas.getContext('webgl',{alpha:true,antialias:!handheld,depth:true,stencil:true});
-      if(gl)paintWood=travellingRenderer??=layoutFrameRenderer(gl,asset);
+      gl=pressContext();
+      if(gl)paintWood=pressFrame??=layoutFrameRenderer(gl,asset);
       schedule();
-    }).catch(()=>{});
+    }).catch(()=>{ready=null;});
   }
   const near=new IntersectionObserver(([entry])=>{if(entry.isIntersecting)prepare();});
   near.observe(leaving);
@@ -5335,15 +5431,7 @@ function installLayoutFrameFlight(fromId,toId,{
   for(const panel of [leaving,entering]){
     liveFrames.observe($('.stage',panel),{attributes:true,subtree:true,attributeFilter:['class']});
   }
-  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();paintWood=null;clear();});
-  canvas.addEventListener('webglcontextrestored',async ()=>{
-    try{
-      if(!gl)return;
-      const asset=await layoutFrameAssets();
-      paintWood=travellingRenderer??=layoutFrameRenderer(gl,asset);
-      schedule();
-    }catch{}
-  });
+  restoreViews.add(()=>{paintWood=null;ready=null;clear();schedule();});
   function draw(){
     raf=0;
     const next=entering.getBoundingClientRect();
@@ -5404,10 +5492,10 @@ function installLayoutFrameFlight(fromId,toId,{
     const w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     canvas.hidden=false;
-    gl.viewport(0,0,w,h);
-    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    beginPress(canvas);
     canvas.dataset.destination=destination;
     paintWood(camera,state);
+    finishPress(canvas);
     conceal([from,to]);
   }
   function schedule(){if(!raf)raf=requestAnimationFrame(draw);}
@@ -5432,8 +5520,13 @@ function setupLayout() {
   tiles.forEach((tile,i)=>tile.dataset.portrait=poses[i].join(','));
   const preview=new IntersectionObserver(([entry])=>{
     if(!entry.isIntersecting)return;
-    preview.disconnect();cabinetAssets.previews(tiles).catch(()=>{});
-  });
+    preview.disconnect();
+    function prepareTiles(){
+      if(!bed.isConnected)return;
+      cabinetAssets.previews(tiles).catch(()=>setTimeout(prepareTiles,2600));
+    }
+    prepareTiles();
+  },{rootMargin:'100% 0px'});
   preview.observe(stage);
   stage.previewLayoutTypes=preview;
   stage.disposeLayoutFrame=mountLayoutFrame(bed,slots);
@@ -5602,7 +5695,7 @@ function setupInk(){
     if(!brushReady)brushReady=putFigure(toolButton,false,false,printingBrushGeometry).then(()=>{
       if(disposed){figureDisposals.get(toolButton)?.();return;}
       if(active&&lastPoint)follow(...lastPoint);
-    }).catch(()=>{});
+    }).catch(()=>{brushReady=null;if(!disposed)setTimeout(()=>{if(live&&!disposed)loadBrush().then(scheduleOrbit);},2600);});
     return brushReady;
   }
   const brushWatch=new IntersectionObserver(([entry])=>{
@@ -5997,12 +6090,12 @@ function setupReturn(){
       if(nextDrawer!==group){showDrawer(groups[group].row);nextDrawer=group;}
     }
     const framePose=pose(),camera=layoutFrameCamera(framePose,w,h);
+    if(renderFrame&&gl.isContextLost())return;
     if(renderFrame){
       const dpr=handheld?phoneScale(w,h,1100000):Math.min(renderRatio,1.4,1400/w,1050/h);
       const width=Math.round(w*dpr),height=Math.round(h*dpr);
       if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
-      gl.viewport(0,0,width,height);
-      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      beginPress(canvas);
       const release=smooth(clamp(age/480)),fade=1-smooth(clamp((age-590)/1050));
       if(fade>.005)renderFrame(camera,{
         division:1-release,lock:1-release,frameAlpha:fade,
@@ -6047,6 +6140,7 @@ function setupReturn(){
       }
       if(tiles.every(tile=>tile.stored)){finish();return;}
     }
+    if(renderFrame)finishPress(canvas);
     if(active||renderFrame&&!reduce.matches)schedule();
   }
   caption.onclick=()=>frameHit.click();
@@ -6070,16 +6164,22 @@ function setupReturn(){
     try{
       const asset=await layoutFrameAssets();
       if(disposed||complete)return;
-      gl=canvas.getContext('webgl',{alpha:true,antialias:!handheld,depth:true,stencil:true});
+      gl=pressContext();
       if(!gl)return;
-      renderFrame=layoutFrameRenderer(gl,asset);
+      renderFrame=pressFrame??=layoutFrameRenderer(gl,asset);
       if(!renderFrame)return;
       canvas.hidden=false;fallback.hidden=true;
       for(const tile of tiles)if(tile.ghost)tile.ghost.hidden=true;
       stage.classList.add('return-frame-live');
       schedule();
-    }catch{}
+    }catch{setTimeout(reloadFrame,2600);}
   });
+  function reloadFrame(){
+    if(disposed||complete)return;
+    loading=false;renderFrame=null;
+    observer.unobserve(stage);observer.observe(stage);
+  }
+  restoreViews.add(reloadFrame);
   observer.observe(stage);
   const resize=new ResizeObserver(schedule);resize.observe(stage);
   reduce.addEventListener('change',schedule);
@@ -6087,7 +6187,7 @@ function setupReturn(){
     layoutFrameStates.delete(stage);
     disposed=true;cancelAnimationFrame(frame);observer.disconnect();resize.disconnect();cabinetView?.();
     reduce.removeEventListener('change',schedule);
-    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    restoreViews.delete(reloadFrame);
   };
   msg(10,'点击字框，让所有木活字回到字柜。');
 }
