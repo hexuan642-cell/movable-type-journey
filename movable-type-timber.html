@@ -1416,7 +1416,12 @@ let epoch = 0;
 let peek = false;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const handheld=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0&&Math.min(screen.width,screen.height)<900;
-const renderRatio=handheld?Math.min(1.12,devicePixelRatio||1):devicePixelRatio||1;
+const renderRatio=devicePixelRatio||1;
+// Keep model coordinates and projection in CSS pixels. Bound the backing store
+// by pixel area, so small tools retain fine detail even on dense phone screens.
+function phoneScale(w,h,budget=980000){
+  return Math.min(renderRatio,3,2048/Math.max(w,h,1),Math.sqrt(budget/Math.max(w*h,1)));
+}
 let scrollingUntil=0;
 if(handheld)addEventListener('scroll',()=>{scrollingUntil=performance.now()+115;},{passive:true});
 function nearScene(node,run,margin=160){
@@ -2824,7 +2829,7 @@ async function putFigure(subject,board,fitWood=true,customMesh=null) {
   }
   if(!subject.isConnected)return;
   figureDisposals.get(subject)?.();
-  const gl=target.getContext('webgl',{alpha:true,antialias:!handheld,depth:true,stencil:true});
+  const gl=target.getContext('webgl',{alpha:true,antialias:true,depth:true,stencil:true});
   if(!gl)return;
   const output=persistent?null:canvas.getContext('2d');
   const key=customMesh|| (bladeCount?'saw-stock':reliefCount?'relief':blankCount?'blank':'stock');
@@ -2850,7 +2855,7 @@ async function putFigure(subject,board,fitWood=true,customMesh=null) {
     if(w===size.w&&h===size.h)return false;
     if(!w||!h)return false;
     size={w,h};
-    const dpi=Math.min(persistent?1.6:1.35,renderRatio,1350/w,1200/h);
+    const dpi=handheld?phoneScale(w,h):Math.min(persistent?1.6:1.35,renderRatio,1350/w,1200/h);
     canvas.width=Math.round(w*dpi);canvas.height=Math.round(h*dpi);
     return true;
   }
@@ -3223,7 +3228,7 @@ function createSteps() {
 async function putStepFigures(art,links) {
   if(typeof WebGLRenderingContext!=='function' || typeof DecompressionStream!=='function') return;
   const surface=document.createElement('canvas');
-  const gl=surface.getContext('webgl',{alpha:true,antialias:!handheld,depth:true,stencil:true});
+  const gl=surface.getContext('webgl',{alpha:true,antialias:true,depth:true,stencil:true});
   if(!gl)return;
   const program=makeFigureProgram(gl);
   if(!program)return;
@@ -3250,7 +3255,7 @@ async function putStepFigures(art,links) {
     if(layoutPending) {
       w=surface.clientWidth;h=surface.clientHeight;
       if(!w||!h)return;
-      ratio=Math.min(renderRatio,1.75,1600/w,1600/h);
+      ratio=handheld?phoneScale(w,h,1260000):Math.min(renderRatio,1.75,1600/w,1600/h);
       surface.width=Math.round(w*ratio);surface.height=Math.round(h*ratio);
       layoutPending=false;
     }
@@ -3397,7 +3402,7 @@ function installTypeFlight(){
       if(visible)mask(false,false);
       return;
     }
-    const dpr=Math.min(renderRatio,1.4,1800/innerWidth);
+    const dpr=handheld?phoneScale(innerWidth,innerHeight,1170000):Math.min(renderRatio,1.4,1800/innerWidth);
     const w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);
     if(!dim||dim[0]!==w||dim[1]!==h){canvas.width=w;canvas.height=h;dim=[w,h];}
     mask(true,!!selection||entering>.005);
@@ -4474,7 +4479,7 @@ const cabinetAssets=(()=>{
     return pending;
   }
   function renderer(canvas,asset,only){
-    const gl=canvas.getContext('webgl',{alpha:true,depth:true,antialias:!handheld,stencil:true,preserveDrawingBuffer:true});
+    const gl=canvas.getContext('webgl',{alpha:true,depth:true,antialias:true,stencil:true,preserveDrawingBuffer:true});
     const program=gl&&makeFigureProgram(gl);
     if(!program)return null;
     const range=asset.groups.get(only);
@@ -4611,7 +4616,7 @@ function mountCabinetScene(stage,cabinet,rows,{
     const w=stage.clientWidth,h=stage.clientHeight,cw=canvas.clientWidth,ch=canvas.clientHeight;
     if(!w||!h||!cw||!ch||gl.isContextLost())return;
     hitLayer.setAttribute('viewBox','0 0 '+w+' '+h);
-    const pixel=Math.min(1.6,Math.max(1,renderRatio),1440/cw,1100/ch);
+    const pixel=handheld?phoneScale(cw,ch,1320000):Math.min(1.6,Math.max(1,renderRatio),1440/cw,1100/ch);
     const rasterW=Math.round(cw*pixel),rasterH=Math.round(ch*pixel);
     if(canvas.width!==rasterW||canvas.height!==rasterH){
       canvas.width=rasterW;canvas.height=rasterH;
@@ -4710,7 +4715,7 @@ function mountCabinetScene(stage,cabinet,rows,{
     loading=true;
     const [bytes,sorts]=await Promise.all([sharedCabinetBoards??=figureGeometry(cabinetFrameGeometry),cabinetAssets.load()]);
     if(disposed||!cabinet.isConnected)return;
-    gl=canvas.getContext('webgl',{alpha:true,antialias:!handheld,depth:true,stencil:true,preserveDrawingBuffer:finale});
+    gl=canvas.getContext('webgl',{alpha:true,antialias:true,depth:true,stencil:true,preserveDrawingBuffer:finale});
     program=gl&&makeFigureProgram(gl);
     if(!program)return;
     function bind(){
@@ -4824,6 +4829,7 @@ function inspectCabinetSort(stage,button,radical,pinyin,ink=0){
   cabinetAssets.load().then(asset=>{
     if(closed)return;
     const canvas=$('canvas',preview);
+    if(handheld)canvas.width=canvas.height=Math.round(to.width*phoneScale(to.width,to.height,1100000));
     const paint=cabinetAssets.renderer(canvas,asset,char);
     context=canvas.getContext('webgl');
     if(!paint)return;
@@ -4965,7 +4971,7 @@ function installDrawerWoodFlight(){
     // Compensate for the source panel moving out of frame as the target panel slides in.
     const x=mix(a.left+a.width/2,b.left+b.width/2,t)+arch*innerWidth*.025;
     const y=mix(a.top+a.height/2,b.top+b.height/2,t)-arch*innerHeight*.045;
-    const d=Math.min(1.15,renderRatio,1280/innerWidth),w=Math.round(innerWidth*d),h=Math.round(innerHeight*d);
+    const d=handheld?phoneScale(innerWidth,innerHeight,1170000):Math.min(1.15,renderRatio,1280/innerWidth),w=Math.round(innerWidth*d),h=Math.round(innerHeight*d);
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     const size=Math.round(mix(Math.max(a.width,a.height)*1.58,b.width,t)*d);
     const [pitch,yaw,tilt]=destination.dataset.portrait.split(',').map(Number);
@@ -5207,7 +5213,7 @@ function mountLayoutFrame(bed,slots,inking=false,peeling=null){
     const width=bed.clientWidth,height=bed.clientHeight;
     if(!width||!height)return;
     // The peel canvas fills the viewport, while the inking canvas uses 67% of it.
-    const dpr=Math.min(renderRatio,1.45,(peeling?1680:1220)/width);
+    const dpr=handheld?phoneScale(width,height,peeling?1560000:1150000):Math.min(renderRatio,1.45,(peeling?1680:1220)/width);
     const size=width+'x'+height+'x'+dpr;
     if(size!==sizeKey){
       sizeKey=size;canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
@@ -5262,7 +5268,7 @@ function mountLayoutFrame(bed,slots,inking=false,peeling=null){
     if(!visible)return;
     if(loading){schedule();return;}
     loading=true;
-    gl=canvas.getContext('webgl',{alpha:true,antialias:!handheld,depth:true,stencil:true});
+    gl=canvas.getContext('webgl',{alpha:true,antialias:!handheld||!peeling,depth:true,stencil:true});
     if(!gl)return;
     try{
       const asset=await layoutFrameAssets();
@@ -5394,7 +5400,7 @@ function installLayoutFrameFlight(fromId,toId,{
     if(returning&&state.paper){
       state.paper=source.paper?.focus>.002?null:{...state.paper,alpha:1-smooth(clamp(t/.64))};
     }
-    const dpr=Math.min(renderRatio,1.12,1360/innerWidth,960/innerHeight);
+    const dpr=handheld?phoneScale(innerWidth,innerHeight,1170000):Math.min(renderRatio,1.12,1360/innerWidth,960/innerHeight);
     const w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     canvas.hidden=false;
@@ -5992,7 +5998,7 @@ function setupReturn(){
     }
     const framePose=pose(),camera=layoutFrameCamera(framePose,w,h);
     if(renderFrame){
-      const dpr=Math.min(renderRatio,1.4,1400/w,1050/h);
+      const dpr=handheld?phoneScale(w,h,1100000):Math.min(renderRatio,1.4,1400/w,1050/h);
       const width=Math.round(w*dpr),height=Math.round(h*dpr);
       if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
       gl.viewport(0,0,width,height);
